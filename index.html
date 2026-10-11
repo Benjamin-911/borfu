@@ -42,7 +42,8 @@ button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0};
+try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
 const J2=1.5;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1'}catch(e){}
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
@@ -65,18 +66,18 @@ const note=n=>220*Math.pow(2,(PENT[n%5]+12*(Math.floor(n/5)%3))/12);
 document.addEventListener('pointerdown',unlock);
 const sndLabel=()=>'Sound: '+(S.mute?'off':'on');
 function lvlText(){if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes. Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.best?'. Best '+S.best:'')}
-function share(){const url=location.href.split('#')[0],t='I got a streak of '+S.streak+' on Borfu. Can you beat me?';try{if(navigator.share){navigator.share({title:'Borfu',text:t,url:url}).catch(()=>{});return}}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(t+' '+url),'_blank')}
+function share(){const url=location.href.split('#')[0].split('?')[0]+'?beat='+S.streak,t='I got a streak of '+S.streak+' on Borfu. Can you beat me?';try{if(navigator.share){navigator.share({title:'Borfu',text:t,url:url}).catch(()=>{});return}}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(t+' '+url),'_blank')}
 function show(state){
   S.state=state;if(state==='menu')S.mode='one';size();const ov=$('ov');$('pb').hidden=state!=='play';$('pad').hidden=state!=='play';$('pad').className=S.mode==='two'?'left':S.side;
   lvlText();
-  if(state==='menu')ov.innerHTML='<h1>Borfu</h1><p>Keep the ball away from the man in the middle. Use the pad, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button><button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
+  if(state==='menu')ov.innerHTML='<h1>Borfu</h1>'+(S.target?'<p><b>Challenge: beat a streak of '+S.target+'.</b></p>':'')+'<p>Keep the ball away from the man in the middle. Use the pad, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button><button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
   else if(state==='setup')ov.innerHTML='<h2>2 players</h2><p>One phone, two thumbs. How many rounds should each player pass?</p><button id="r1">One round each</button><button id="r3">Three rounds each</button><button id="back">Back</button>';
   else if(state==='ready'){const p=S.round%2;ov.innerHTML='<h2>Round '+(S.round+1)+' of '+2*S.rounds+'</h2><p>Player '+(p+1)+' passes with the pad on the left.</p><p>Player '+(2-p)+' defends: drag a thumb in the red zone on the right.</p><button id="go">Start</button><button id="menu">Quit to menu</button>'}
   else if(state==='between'){const p=(S.round-1)%2;ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Player '+(p+1)+' got a streak of '+S.lastStreak+'.</p><button id="next">Next round</button>'}
   else if(state==='final'){const a=S.tot[0],b=S.tot[1];ov.innerHTML='<h2>'+(a===b?'Draw':'Player '+(a>b?1:2)+' wins')+'</h2><p>Player 1: '+a+'. Player 2: '+b+'.</p><button id="again">Play again</button><button id="menu">Menu</button>'}
-  else if(state==='how')ov.innerHTML='<h2>How to play</h2><p>Pass the ball round the circle. If the man in the middle touches it, you are out.</p><p>Tap a teammate, swipe toward one, or use the pad.</p><p>He gets faster every 3 passes, so mix up your passes.</p><button id="play">Play</button><button id="back">Back</button>';
+  else if(state==='how')ov.innerHTML='<h2>How to play</h2><p>Pass the ball round the circle. If the man in the middle touches it, you are out.</p><p>Tap a teammate, swipe toward one, or use the pad.</p><p>He gets faster every 3 passes, so mix up your passes.</p><p>With a friend? Tap 2 players. One passes with the pad, the other defends by dragging in the red zone.</p><button id="play">Play</button><button id="back">Back</button>';
   else if(state==='pause')ov.innerHTML='<h2>Oops</h2><button id="resume">Resume</button><button id="restart">Restart</button><button id="snd">'+sndLabel()+'</button>'+(S.mode==='two'?'':'<button id="side">Move pad to '+(S.side==='left'?'right':'left')+'</button>')+'<button id="menu">Quit to menu</button>';
-  else if(state==='over')ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Streak '+S.streak+'. Best '+S.best+'.</p><button id="restart">Retry</button><button id="share">Share streak</button><button id="menu">Menu</button>';
+  else if(state==='over')ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Streak '+S.streak+'. Best '+S.best+'.</p>'+(S.target?'<p>'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+'<button id="restart">Retry</button><button id="share">Share streak</button><button id="menu">Menu</button>';
   else ov.innerHTML='';
 }
 function over(){
@@ -103,7 +104,7 @@ $('ov').onclick=e=>{const id=e.target.id;
 $('pb').onclick=()=>{say('oops');show('pause')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.state==='play')show('pause')});
 function aim(x,y,sw){const h=P(S.holder);let best=-1,bs=-1e9;for(let i=0;i<4;i++){if(i===S.holder)continue;const p=P(i);let v;if(sw)v=((p.x-h.x)*sw.x+(p.y-h.y)*sw.y)/(Math.hypot(p.x-h.x,p.y-h.y)*Math.hypot(sw.x,sw.y));else v=-Math.hypot(p.x-x,p.y-y);if(v>bs){bs=v;best=i}}return best}
-function goIdx(j){S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};S.hist[S.holder][j]++;S.mark={i:j,t:.3}}
+function goIdx(j){S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};for(const row of S.hist)for(let k=0;k<4;k++)row[k]*=.9;S.hist[S.holder][j]++;S.mark={i:j,t:.3}}
 function go(x,y,sw){const j=aim(x,y,sw);if(j>=0)goIdx(j)}
 function press(i){if(S.state!=='play'||i===S.holder)return;if(S.flight){S.q={j:i,t:1.2};return}goIdx(i)}
 [['pu',0],['pr',1],['pd',2],['pl',3]].forEach(([id,i])=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();press(i)}));
@@ -140,7 +141,7 @@ function update(dt){
   else if(S.streak>=3){const m=lane(S.holder),mix=.25+.6*lvl;tx=bp.x+(m.x-bp.x)*mix;ty=bp.y+(m.y-bp.y)*mix}
   if(S.react>0){S.react-=dt;tx=dx0;ty=dy0}
   if(S.flight)S.minD=Math.min(S.minD,Math.hypot(bp.x-dx0,bp.y-dy0));
-  const sp=Math.min(.5+lvN*.2,2)*R*dt,dx=tx-dx0,dy=ty-dy0,dist=Math.hypot(dx,dy)||1,m=Math.min(sp,dist);
+  const sp=Math.min(.5+lvN*.2,3.5)*R*dt,dx=tx-dx0,dy=ty-dy0,dist=Math.hypot(dx,dy)||1,m=Math.min(sp,dist);
   dx0+=dx/dist*m;dy0+=dy/dist*m;S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;
   const r=S.flight?pr()*1.55:pr()*1.65;
   if(Math.hypot(bp.x-dx0,bp.y-dy0)<r)over();
