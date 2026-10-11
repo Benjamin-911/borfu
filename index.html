@@ -49,10 +49,10 @@ button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'stick',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week'};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week'};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
 const J2=1.5;
-try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='arrows'?'arrows':'stick';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
+try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl='arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
 const P=i=>({x:cx+R*Math.cos(ANG[i]),y:cy+R*Math.sin(ANG[i])});
 const pr=()=>Math.max(14,R*.1);
@@ -96,7 +96,7 @@ function boardLine(){if(!sbOn())return '';
 function show(state){
   S.state=state;if(state==='menu')S.mode='one';size();const ov=$('ov');$('pb').hidden=state!=='play';$('pad').hidden=state!=='play'||S.ctl!=='arrows';$('stick').hidden=state!=='play'||S.ctl!=='stick';S.aim=-1;try{$('knob').style.transform=''}catch(e){}$('pad').className=$('stick').className=S.mode==='two'?'left':S.side;
   lvlText();
-  if(state==='menu')ov.innerHTML='<h1>Borfu</h1>'+(S.target?'<p><b>Challenge: beat a streak of '+S.target+'.</b></p>':'')+'<p>Keep the ball away from the man in the middle. Use the stick, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+'<button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
+  if(state==='menu')ov.innerHTML='<h1>Borfu</h1>'+(S.target?'<p><b>Challenge: beat a streak of '+S.target+'.</b></p>':'')+'<p>Keep the ball away from the man in the middle. Use the arrows, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+'<button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
   else if(state==='setup')ov.innerHTML='<h2>2 players</h2><p>One phone, two thumbs. How many rounds should each player pass?</p><button id="r1">One round each</button><button id="r3">Three rounds each</button><button id="back">Back</button>';
   else if(state==='ready'){const p=S.round%2;ov.innerHTML='<h2>Round '+(S.round+1)+' of '+2*S.rounds+'</h2><p>Player '+(p+1)+' passes with the controls on the left.</p><p>Player '+(2-p)+' defends: drag a thumb in the red zone on the right.</p><button id="go">Start</button><button id="menu">Quit to menu</button>'}
   else if(state==='between'){const p=(S.round-1)%2;ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Player '+(p+1)+' got a streak of '+S.lastStreak+'.</p><button id="next">Next round</button>'}
@@ -105,8 +105,8 @@ function show(state){
     if(rows===null)body='<p>Loading...</p>';else if(rows==='err')body='<p>Could not load the scoreboard.</p>';else if(!rows.length)body='<p>No scores yet. Be the first!</p>';
     else body='<div class="lb">'+rows.map((x,i)=>'<div><span>'+(i+1)+'. '+esc(x.nickname)+'</span><b>'+x.streak+'</b></div>').join('')+'</div>';
     ov.innerHTML='<h2>Scoreboard</h2><div><button id="rweek">'+(S.range==='week'?'[ This week ]':'This week')+'</button><button id="rall">'+(S.range==='all'?'[ All time ]':'All time')+'</button></div>'+body+'<button id="back">Back</button>'}
-  else if(state==='how')ov.innerHTML='<h2>How to play</h2><p>Pass the ball round the circle. If the man in the middle touches it, you are out.</p><p>Tap a teammate, swipe toward one, or use the stick.</p><p>He gets faster every 3 passes, so mix up your passes.</p><p>With a friend? Tap 2 players. One passes with the stick, the other defends by dragging in the red zone.</p><button id="play">Play</button><button id="back">Back</button>';
-  else if(state==='pause')ov.innerHTML='<h2>Oops</h2><button id="resume">Resume</button><button id="restart">Restart</button><button id="snd">'+sndLabel()+'</button><button id="ctl">Controls: '+(S.ctl==='stick'?'stick':'arrows')+'</button>'+(S.mode==='two'?'':'<button id="side">Move controls to '+(S.side==='left'?'right':'left')+'</button>')+'<button id="menu">Quit to menu</button>';
+  else if(state==='how')ov.innerHTML='<h2>How to play</h2><p>Pass the ball round the circle. If the man in the middle touches it, you are out.</p><p>Tap a teammate, swipe toward one, or use the arrows.</p><p>He gets faster every 3 passes, so mix up your passes.</p><p>With a friend? Tap 2 players. One passes with the arrows, the other defends by dragging in the red zone.</p><button id="play">Play</button><button id="back">Back</button>';
+  else if(state==='pause')ov.innerHTML='<h2>Oops</h2><button id="resume">Resume</button><button id="restart">Restart</button><button id="snd">'+sndLabel()+'</button>'+(S.mode==='two'?'':'<button id="side">Move controls to '+(S.side==='left'?'right':'left')+'</button>')+'<button id="menu">Quit to menu</button>';
   else if(state==='over')ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Streak '+S.streak+'. Best '+S.best+'.</p>'+(S.target?'<p>'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+boardLine()+'<button id="restart">Retry</button><button id="share">Share streak</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+'<button id="menu">Menu</button>';
   else ov.innerHTML='';
 }
