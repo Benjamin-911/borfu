@@ -54,17 +54,17 @@ button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week'};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week'};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
 const J2=1.5;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl='arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
 const P=i=>({x:cx+R*Math.cos(ANG[i]),y:cy+R*Math.sin(ANG[i])});
 const pr=()=>Math.max(14,R*.1);
-function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);const two=S.mode==='two';R=Math.min(W*(two?.21:.3),H*.34);if(two)R=Math.min(R,(W*.68-188)/2-16);cx=two?(176+W*.68-12)/2:W/2;cy=H/2+8}
+function size(){if(!innerWidth||!innerHeight)return;const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);const two=S.mode==='two';R=Math.min(W*(two?.21:.3),H*.34);if(two)R=Math.min(R,(W*.68-188)/2-16);cx=two?(176+W*.68-12)/2:W/2;cy=H/2+8}
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
-function reset(){S.ms=0;S.subDone=false;S.subOk=null;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.streak=0;$('sc').textContent='0'}
+function reset(){S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.streak=0;$('sc').textContent='0'}
 const SB={url:'https://fsntmnhgdsalqtnfpgiz.supabase.co',key:'sb_publishable_x1FIeYMNKXtvejpj8Eh7lA_O9NcMqWJ'};   /* paste your Supabase project URL and anon key between the quotes */
 const sbOn=()=>!!(SB.url&&SB.key);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -172,10 +172,12 @@ cv.addEventListener('pointerup',e=>{
 });
 function update(dt){
   if(S.state!=='play')return;
+  if(!(dt>0)||!(R>0))return;
+  if(dt>.05)dt=.05;
   S.ms+=dt*1000;
   if(S.q){S.q.t-=dt;if(S.q.t<=0)S.q=null}
   if(S.mark)S.mark.t-=dt;
-  if(S.flight){const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y);f.t+=dt*2.2*R/len;
+  if(S.flight){const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;f.t+=dt*2.2*R/len;
     if(f.t>=1){S.holder=f.to;S.flight=null;S.streak++;$('sc').textContent=S.streak;lvlText();tone(note(S.streak),.2,'sine',.14);buzz(12);if(S.minD<pr()*1.95){S.nuts++;toast('Under!');tone(300,.25,'sawtooth',.08,900);say('under')}else if(S.streak%5===0){toast('You don try supa');tone(note(S.streak)*2,.4,'triangle',.1);say('supa')}S.react=Math.max(.05,.5-Math.floor(S.streak/3)*.08);if(S.q){const q=S.q;S.q=null;q.j!=null?(q.j!==S.holder&&goIdx(q.j)):go(q.x,q.y,q.sw)}}}
   if(S.mode==='two'){const bp=ballPos();let dx0=cx+S.du*R,dy0=cy+S.dv*R;
     const a=Math.min(1,dt*14);S.jx+=((S.joy?S.joy.vx:0)-S.jx)*a;S.jy+=((S.joy?S.joy.vy:0)-S.jy)*a;dx0+=S.jx*J2*R*dt;dy0+=S.jy*J2*R*dt;
@@ -189,10 +191,13 @@ function update(dt){
   if(S.flight){const c=P(S.flight.to),k=.35+.65*lvl;tx+=(c.x-bp.x)*k;ty+=(c.y-bp.y)*k;
     if(S.streak>=3&&S.flight.t>.6){const m=lane(S.flight.to),w=.3+.5*lvl;tx+=(m.x-tx)*w;ty+=(m.y-ty)*w}}
   else if(S.streak>=3){const m=lane(S.holder),mix=.25+.6*lvl;tx=bp.x+(m.x-bp.x)*mix;ty=bp.y+(m.y-bp.y)*mix}
+  if(S.stall>.6){S.react=0;S.stall=0;tx=bp.x;ty=bp.y}
   if(S.react>0){S.react-=dt;tx=dx0;ty=dy0}
   if(S.flight)S.minD=Math.min(S.minD,Math.hypot(bp.x-dx0,bp.y-dy0));
   const sp=Math.min(.5+lvN*.2,3.5)*R*dt,dx=tx-dx0,dy=ty-dy0,dist=Math.hypot(dx,dy)||1,m=Math.min(sp,dist);
-  dx0+=dx/dist*m;dy0+=dy/dist*m;S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;
+  const ox=dx0,oy=dy0;dx0+=dx/dist*m;dy0+=dy/dist*m;S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;
+  if(!isFinite(S.du)||!isFinite(S.dv)){S.du=0;S.dv=0;dx0=cx;dy0=cy}
+  if(Math.hypot(dx0-ox,dy0-oy)<.002*R&&Math.hypot(bp.x-dx0,bp.y-dy0)>.4*R)S.stall+=dt;else S.stall=0;
   const r=S.flight?pr()*1.55:pr()*1.65;
   if(Math.hypot(bp.x-dx0,bp.y-dy0)<r)over();
 }
