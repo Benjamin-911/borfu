@@ -105,6 +105,7 @@ let W,H,R,cx,cy;
 const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week',room:'',msg:'',tdu:0,tdv:0,netT:0,auth:true};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
+let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board'}catch(e){}
 const J2=1.5;
 let N=null,CLI=null,CH=null;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
@@ -433,5 +434,8 @@ function netTick(){
 setInterval(netTick,400);
 function loop(t){const dt=Math.min(.05,(t-S.last)/1000||0);S.last=t;update(dt);draw();requestAnimationFrame(loop)}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
-addEventListener('resize',size);size();show('menu');requestAnimationFrame(loop);
+if(boot==='play'){S.mode='one';reset()}
+else if(boot==='two'){S.mode='two';S.rounds=1;S.round=0;S.tot=[0,0];reset();boot='ready'}
+else if(boot==='board')S.board=null;
+addEventListener('resize',size);size();show(boot);if(boot==='board')loadBoard();requestAnimationFrame(loop);
 </script></body></html>

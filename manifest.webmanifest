@@ -1,1 +1,23 @@
-{"name":"Borfu","short_name":"Borfu","description":"Keep the ball away from the defender. Every clean pass adds to your streak.","start_url":"./","scope":"./","display":"fullscreen","orientation":"any","background_color":"#14181d","theme_color":"#14181d","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+{
+  "name": "Borfu",
+  "short_name": "Borfu",
+  "description": "Keep the ball away from the defender. Every clean pass adds to your streak.",
+  "lang": "en",
+  "categories": ["games", "entertainment"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#14181d",
+  "theme_color": "#14181d",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Play solo", "short_name": "Play", "description": "Start a solo streak run", "url": "./?play=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "2 players", "short_name": "2 players", "description": "Play a local two-player match", "url": "./?two=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Scoreboard", "short_name": "Scores", "description": "View the weekly leaderboard", "url": "./?board=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  ]
+}
