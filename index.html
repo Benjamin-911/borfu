@@ -54,17 +54,19 @@ button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week'};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week',room:'',msg:'',tdu:0,tdv:0,netT:0,auth:true};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
+try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
 const J2=1.5;
+let N=null,CLI=null,CH=null;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl='arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
 const P=i=>({x:cx+R*Math.cos(ANG[i]),y:cy+R*Math.sin(ANG[i])});
 const pr=()=>Math.max(14,R*.1);
-function size(){if(!innerWidth||!innerHeight)return;const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);const two=S.mode==='two';R=Math.min(W*(two?.21:.3),H*.34);if(two)R=Math.min(R,(W*.68-188)/2-16);cx=two?(176+W*.68-12)/2:W/2;cy=H/2+8}
+function size(){if(!innerWidth||!innerHeight)return;const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);const two=zoneOn();R=Math.min(W*(two?.21:.3),H*.34);if(two)R=Math.min(R,(W*.68-188)/2-16);cx=two?(176+W*.68-12)/2:W/2;cy=H/2+8}
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
-function reset(){S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.streak=0;$('sc').textContent='0'}
+function reset(){S.netT=0;S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.tdu=S.du;S.tdv=S.dv;S.streak=0;$('sc').textContent='0'}
 const SB={url:'https://fsntmnhgdsalqtnfpgiz.supabase.co',key:'sb_publishable_x1FIeYMNKXtvejpj8Eh7lA_O9NcMqWJ'};   /* paste your Supabase project URL and anon key between the quotes */
 const sbOn=()=>!!(SB.url&&SB.key);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,15 +96,15 @@ const PENT=[0,2,4,7,9];
 const note=n=>220*Math.pow(2,(PENT[n%5]+12*(Math.floor(n/5)%3))/12);
 document.addEventListener('pointerdown',unlock);
 const sndLabel=()=>'Sound: '+(S.mute?'off':'on');
-function lvlText(){if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes. Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.best?'. Best '+S.best:'')}
+function lvlText(){if(S.mode==='net'&&N){$('bs').textContent=N.names[N.round%2]+' passes. Round '+Math.min(N.round+1,2*N.rounds)+' of '+2*N.rounds;return}if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes. Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.best?'. Best '+S.best:'')}
 function share(){const url=location.origin+location.pathname.replace(/index\.html$/,'')+'?beat='+S.streak,t='I got a streak of '+S.streak+' on Borfu. Can you beat me?';try{if(navigator.share){navigator.share({title:'Borfu',text:t,url:url}).catch(()=>{});return}}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(t+' '+url),'_blank')}
 function boardLine(){if(!sbOn())return '';
   if(!S.name)return '<p>Pick a nickname for the scoreboard</p><div><input id="nick" maxlength="16" placeholder="Nickname" autocomplete="off"><button id="savenick">Save</button></div>';
   return '<p>'+(S.subOk===true?'Posted as '+esc(S.name)+'.':S.subOk===false?'Could not reach the scoreboard.':'Posting your score...')+'</p>'}
 function show(state){
-  S.state=state;if(state==='menu')S.mode='one';size();const ov=$('ov');$('pb').hidden=state!=='play';$('pad').hidden=state!=='play'||S.ctl!=='arrows';$('stick').hidden=state!=='play'||S.ctl!=='stick';S.aim=-1;try{$('knob').style.transform=''}catch(e){}$('pad').className=$('stick').className=S.mode==='two'?'left':S.side;
+  S.state=state;if(state==='menu')S.mode='one';size();const ov=$('ov');$('pb').hidden=state!=='play'||S.mode==='net';$('pad').hidden=state!=='play'||S.ctl!=='arrows'||(S.mode==='net'&&!S.auth);$('stick').hidden=state!=='play'||S.ctl!=='stick';S.aim=-1;try{$('knob').style.transform=''}catch(e){}$('pad').className=$('stick').className=S.mode==='two'?'left':S.side;
   lvlText();
-  if(state==='menu')ov.innerHTML='<h1>Borfu</h1>'+(S.target?'<p><b>Challenge: beat a streak of '+S.target+'.</b></p>':'')+'<p>Keep the ball away from the man in the middle. Use the arrows, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+'<button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
+  if(state==='menu')ov.innerHTML='<h1>Borfu</h1>'+(S.room&&sbOn()?'<p><b>Friend invite: room '+esc(S.room)+'</b></p><button id="joinlink">Join the room</button>':'')+(S.target?'<p><b>Challenge: beat a streak of '+S.target+'.</b></p>':'')+'<p>Keep the ball away from the man in the middle. Use the arrows, tap a teammate, or swipe toward one to pass. Every pass adds to your streak.</p><button id="play">Play</button><button id="two">2 players</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+(sbOn()?'<button id="online">Play online</button>':'')+'<button id="how">How to play</button><button id="snd">'+sndLabel()+'</button>';
   else if(state==='setup')ov.innerHTML='<h2>2 players</h2><p>One phone, two thumbs. How many rounds should each player pass?</p><button id="r1">One round each</button><button id="r3">Three rounds each</button><button id="back">Back</button>';
   else if(state==='ready'){const p=S.round%2;ov.innerHTML='<h2>Round '+(S.round+1)+' of '+2*S.rounds+'</h2><p>Player '+(p+1)+' passes with the controls on the left.</p><p>Player '+(2-p)+' defends: drag a thumb in the red zone on the right.</p><button id="go">Start</button><button id="menu">Quit to menu</button>'}
   else if(state==='between'){const p=(S.round-1)%2;ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Player '+(p+1)+' got a streak of '+S.lastStreak+'.</p><button id="next">Next round</button>'}
@@ -114,16 +116,27 @@ function show(state){
   else if(state==='how')ov.innerHTML='<h2>How to play</h2><p>Pass the ball round the circle. If the man in the middle touches it, you are out.</p><p>Tap a teammate, swipe toward one, or use the arrows.</p><p>He gets faster every 3 passes, so mix up your passes.</p><p>With a friend? Tap 2 players. One passes with the arrows, the other defends by dragging in the red zone.</p><button id="play">Play</button><button id="back">Back</button>';
   else if(state==='pause')ov.innerHTML='<h2>Oops</h2><button id="resume">Resume</button><button id="restart">Restart</button><button id="snd">'+sndLabel()+'</button>'+(S.mode==='two'?'':'<button id="side">Move controls to '+(S.side==='left'?'right':'left')+'</button>')+'<button id="menu">Quit to menu</button>';
   else if(state==='over')ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>Streak '+S.streak+'. Best '+S.best+'.</p>'+(S.target?'<p>'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+boardLine()+'<button id="restart">Retry</button><button id="share">Share streak</button>'+(sbOn()?'<button id="board">Scoreboard</button>':'')+'<button id="menu">Menu</button>';
+  else if(state==='msg')ov.innerHTML='<h2>Online</h2><p>'+esc(S.msg)+'</p><button id="nleave">Back</button>';
+  else if(state==='online')ov.innerHTML='<h2>Play online</h2><p>Play with a friend on another phone. One of you creates a room and sends the code.</p><button id="create">Create a room</button><button id="joinroom">Join a room</button><button id="back">Back</button>';
+  else if(state==='joinin')ov.innerHTML='<h2>Join a room</h2><p>Type the room code your friend sent.</p><div><input id="code" maxlength="5" placeholder="Room code" autocomplete="off" autocapitalize="characters"></div><button id="joingo">Join</button><button id="nback">Back</button>';
+  else if(state==='lobby'&&N){let h='<h2>Room '+esc(N.code)+'</h2>';
+    if(N.host){h+=N.peer?'<p>'+esc(N.peer)+' joined. How many rounds should each of you pass?</p><button id="n1">One round each</button><button id="n3">Three rounds each</button>':'<p>Waiting for a friend. Send them the code or the invite link.</p>';h+='<button id="nshare">Invite a friend</button>'}
+    else h+=N.peer?'<p>Connected to '+esc(N.peer)+'. Waiting for the host to start...</p>':'<p>Looking for the room...</p>';
+    ov.innerHTML=h+'<button id="nleave">Leave</button>'}
+  else if(state==='netready'&&N){const p=N.round%2;ov.innerHTML='<h2>Round '+(N.round+1)+' of '+2*N.rounds+'</h2><p>'+esc(N.names[p])+' passes. '+esc(N.names[1-p])+' defends.</p><p>'+(S.auth?'You pass with the arrows.':'You defend: drag in the red zone.')+'</p><p>Get ready...</p><button id="nleave">Leave</button>'}
+  else if(state==='netbetween'&&N)ov.innerHTML='<h2>A touch am!</h2><p>Padi you don out</p><p>'+esc(N.names[N.lastP])+' got a streak of '+N.lastS+'.</p><p>Next round starting...</p>';
+  else if(state==='netfinal'&&N){const a=N.tot[0],b=N.tot[1];ov.innerHTML='<h2>'+(a===b?'Draw':esc(N.names[a>b?0:1])+' wins')+'</h2><p>'+esc(N.names[0])+': '+a+'. '+esc(N.names[1])+': '+b+'.</p>'+(N.host?'<button id="n1">Play again</button>':'<p>Waiting for the host to start another game...</p>')+'<button id="nleave">Menu</button>'}
   else ov.innerHTML='';
 }
 function over(){
+  if(S.mode==='net'){netOver();return}
   if(S.mode==='two'){const p=S.round%2;S.tot[p]+=S.streak;S.lastStreak=S.streak;S.round++;tone(180,.5,'sawtooth',.12,60);buzz(120);say('touch');setTimeout(()=>say('over'),1000);S.joy=null;show(S.round>=2*S.rounds?'final':'between');return}
   if(S.streak>S.best){S.best=S.streak;try{localStorage.setItem('borfu-best',S.best)}catch(e){}}
   tone(180,.5,'sawtooth',.12,60);buzz(120);say('touch');setTimeout(()=>say('over'),1000);
   show('over');
   submit();
 }
-$('ov').onclick=e=>{const id=e.target.id;
+$('ov').onclick=e=>{const id=e.target.id;if(netClick(id))return;
   if(id==='play'){S.mode='one';reset();show('play')}
   else if(id==='restart'){reset();show('play')}
   else if(id==='two')show('setup');
@@ -143,9 +156,9 @@ $('ov').onclick=e=>{const id=e.target.id;
   else if(id==='side'){S.side=S.side==='left'?'right':'left';try{localStorage.setItem('borfu-side',S.side)}catch(e){}show('pause')}
   else if(id==='menu'){reset();show('menu')}};
 $('pb').onclick=()=>{say('oops');show('pause')};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.state==='play')show('pause')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.state==='play'&&S.mode!=='net')show('pause')});
 function aim(x,y,sw){const h=P(S.holder);let best=-1,bs=-1e9;for(let i=0;i<4;i++){if(i===S.holder)continue;const p=P(i);let v;if(sw)v=((p.x-h.x)*sw.x+(p.y-h.y)*sw.y)/(Math.hypot(p.x-h.x,p.y-h.y)*Math.hypot(sw.x,sw.y));else v=-Math.hypot(p.x-x,p.y-y);if(v>bs){bs=v;best=i}}return best}
-function goIdx(j){S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};for(const row of S.hist)for(let k=0;k<4;k++)row[k]*=.9;S.hist[S.holder][j]++;S.mark={i:j,t:.3}}
+function goIdx(j){S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};for(const row of S.hist)for(let k=0;k<4;k++)row[k]*=.9;S.hist[S.holder][j]++;S.mark={i:j,t:.3};if(S.mode==='net')netSnap()}
 const stick=$('stick'),knob=$('knob');let sid=null,armed=true;
 function stickMove(e){const r=stick.getBoundingClientRect(),mx=r.left+r.width/2,my=r.top+r.height/2;let dx=e.clientX-mx,dy=e.clientY-my;const m=Math.hypot(dx,dy),max=48,k=m>max?max/m:1;dx*=k;dy*=k;knob.style.transform='translate('+dx+'px,'+dy+'px)';const f=Math.min(1,m/max);
   let idx=-1;if(f>.35){idx=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);if(idx===S.holder)idx=-1}
@@ -154,12 +167,12 @@ function stickEnd(e){if(e.pointerId!==sid)return;sid=null;S.aim=-1;knob.style.tr
 stick.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;try{stick.setPointerCapture(sid)}catch(err){}armed=true;stickMove(e)});
 stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});
 stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);
-function go(x,y,sw){const j=aim(x,y,sw);if(j>=0)goIdx(j)}
-function press(i){if(S.state!=='play'||i===S.holder)return;if(S.flight){S.q={j:i,t:1.2};return}goIdx(i)}
+function go(x,y,sw){if(S.mode==='net'&&!S.auth)return;const j=aim(x,y,sw);if(j>=0)goIdx(j)}
+function press(i){if(S.state!=='play'||i===S.holder||(S.mode==='net'&&!S.auth))return;if(S.flight){S.q={j:i,t:1.2};return}goIdx(i)}
 [['pu',0],['pr',1],['pd',2],['pl',3]].forEach(([id,i])=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();press(i)}));
 let p0=null;
 cv.addEventListener('pointerdown',e=>{
-  if(S.mode==='two'&&S.state==='play'&&e.clientX>=W*.68){S.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,vx:0,vy:0};try{cv.setPointerCapture(e.pointerId)}catch(err){}return}
+  if(zoneOn()&&S.state==='play'&&e.clientX>=W*.68){S.joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,vx:0,vy:0};try{cv.setPointerCapture(e.pointerId)}catch(err){}return}
   p0={x:e.clientX,y:e.clientY}});
 cv.addEventListener('pointermove',e=>{const j=S.joy;if(!j||e.pointerId!==j.id)return;let vx=(e.clientX-j.ox)/38,vy=(e.clientY-j.oy)/38;const m=Math.hypot(vx,vy);if(m>1){vx/=m;vy/=m}else if(m<.1){vx=0;vy=0}j.vx=vx;j.vy=vy});
 cv.addEventListener('pointercancel',e=>{p0=null;if(S.joy&&e.pointerId===S.joy.id)S.joy=null});
@@ -174,16 +187,19 @@ function update(dt){
   if(S.state!=='play')return;
   if(!(dt>0)||!(R>0))return;
   if(dt>.05)dt=.05;
+  if(S.mode==='net'&&!S.auth){netDef(dt);return}
   S.ms+=dt*1000;
   if(S.q){S.q.t-=dt;if(S.q.t<=0)S.q=null}
   if(S.mark)S.mark.t-=dt;
   if(S.flight){const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;f.t+=dt*2.2*R/len;
-    if(f.t>=1){S.holder=f.to;S.flight=null;S.streak++;$('sc').textContent=S.streak;lvlText();tone(note(S.streak),.2,'sine',.14);buzz(12);if(S.minD<pr()*1.95){S.nuts++;toast('Under!');tone(300,.25,'sawtooth',.08,900);say('under')}else if(S.streak%5===0){toast('You don try supa');tone(note(S.streak)*2,.4,'triangle',.1);say('supa')}S.react=Math.max(.05,.5-Math.floor(S.streak/3)*.08);if(S.q){const q=S.q;S.q=null;q.j!=null?(q.j!==S.holder&&goIdx(q.j)):go(q.x,q.y,q.sw)}}}
-  if(S.mode==='two'){const bp=ballPos();let dx0=cx+S.du*R,dy0=cy+S.dv*R;
-    const a=Math.min(1,dt*14);S.jx+=((S.joy?S.joy.vx:0)-S.jx)*a;S.jy+=((S.joy?S.joy.vy:0)-S.jy)*a;dx0+=S.jx*J2*R*dt;dy0+=S.jy*J2*R*dt;
+    if(f.t>=1){S.holder=f.to;S.flight=null;S.streak++;$('sc').textContent=S.streak;lvlText();if(S.mode==='net')netSnap();tone(note(S.streak),.2,'sine',.14);buzz(12);if(S.minD<pr()*1.95){S.nuts++;toast('Under!');tone(300,.25,'sawtooth',.08,900);say('under')}else if(S.streak%5===0){toast('You don try supa');tone(note(S.streak)*2,.4,'triangle',.1);say('supa')}S.react=Math.max(.05,.5-Math.floor(S.streak/3)*.08);if(S.q){const q=S.q;S.q=null;q.j!=null?(q.j!==S.holder&&goIdx(q.j)):go(q.x,q.y,q.sw)}}}
+  if(S.mode==='two'||S.mode==='net'){const bp=ballPos();let dx0=cx+S.du*R,dy0=cy+S.dv*R;
+    if(S.mode==='net'){const a=Math.min(1,dt*12);dx0+=(cx+S.tdu*R-dx0)*a;dy0+=(cy+S.tdv*R-dy0)*a}
+    else{const a=Math.min(1,dt*14);S.jx+=((S.joy?S.joy.vx:0)-S.jx)*a;S.jy+=((S.joy?S.joy.vy:0)-S.jy)*a;dx0+=S.jx*J2*R*dt;dy0+=S.jy*J2*R*dt}
     const k=Math.hypot(dx0-cx,dy0-cy);if(k>R*1.05){dx0=cx+(dx0-cx)/k*R*1.05;dy0=cy+(dy0-cy)/k*R*1.05}
     S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;
     if(S.flight)S.minD=Math.min(S.minD,Math.hypot(bp.x-dx0,bp.y-dy0));
+    if(S.mode==='net'){S.netT+=dt;if(S.netT>=.1){S.netT=0;netSnap()}}
     if(Math.hypot(bp.x-dx0,bp.y-dy0)<(S.flight?pr()*1.55:pr()*1.65))over();
     return}
   const bp=ballPos();let dx0=cx+S.du*R,dy0=cy+S.dv*R,tx=bp.x,ty=bp.y;const lvN=Math.floor(S.streak/3),lvl=Math.min(1,lvN/5);
@@ -214,7 +230,7 @@ function draw(){
   if(S.mark&&S.mark.t>0){const m=P(S.mark.i);disc(m.x,m.y,r+8,null,'#f2b705')}
   disc(cx+S.du*R,cy+S.dv*R,r*1.05,'#c8321f','#1d1a16');
   const b=ballPos();disc(b.x,b.y,r*.5,'#f2b705','#1d1a16',2);
-  if(S.mode==='two'&&S.state==='play'){
+  if(zoneOn()&&S.state==='play'){
     const zx=W*.68,zy=60,zw=W-zx-12,zh=H-zy-14,mx=zx+zw/2,my=zy+zh/2;
     ctx.beginPath();if(ctx.roundRect)ctx.roundRect(zx,zy,zw,zh,18);else ctx.rect(zx,zy,zw,zh);
     ctx.fillStyle='rgba(200,50,31,.16)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='rgba(200,50,31,.6)';ctx.stroke();
@@ -225,6 +241,75 @@ function draw(){
     if(!S.joy){ctx.font='12px Trebuchet MS,Verdana,sans-serif';ctx.fillStyle='rgba(244,239,227,.75)';ctx.fillText('drag to move',mx,my+56)}
   }
 }
+function zoneOn(){return S.mode==='two'||(S.mode==='net'&&!S.auth)}
+const NETCH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function genCode(){let c='';for(let i=0;i<5;i++)c+=NETCH[Math.floor(Math.random()*NETCH.length)];return c}
+const myName=()=>S.name||(N&&N.host?'Host':'Guest');
+function netSend(o){try{if(CH)CH.send({type:'broadcast',event:'m',payload:o})}catch(e){}}
+function netClose(){try{if(CH&&CLI)CLI.removeChannel(CH)}catch(e){}CH=null;CLI=null;N=null}
+function netFail(t){netClose();S.mode='one';S.joy=null;S.msg=t;show('msg')}
+function netLeave(){netSend({t:'bye'});netClose();S.mode='one';S.joy=null;reset();show('menu')}
+function loadSb(ok,fail){if(typeof supabase!=='undefined')return ok();try{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';sc.onload=()=>typeof supabase!=='undefined'?ok():fail();sc.onerror=fail;document.head.appendChild(sc)}catch(e){fail()}}
+function netOpen(code,host){
+  netClose();S.room='';N={code:code,host:host,idx:host?0:1,peer:'',names:['Host','Guest'],rounds:1,round:0,tot:[0,0],done:-1,lastS:0,lastP:0,rx:Date.now(),pt:0,goAt:0,t0:Date.now()};
+  S.mode='net';S.auth=true;S.msg='Connecting...';show('msg');
+  loadSb(()=>{
+    try{CLI=supabase.createClient(SB.url,SB.key,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:25}}});
+      CH=CLI.channel('borfu-'+code,{config:{broadcast:{self:false,ack:false}}});
+      CH.on('broadcast',{event:'m'},p=>netRecv(p&&p.payload)).subscribe(st=>{
+        if(!N)return;
+        if(st==='SUBSCRIBED'){N.t0=Date.now();netSend({t:'hi',n:myName(),h:host?1:0});show('lobby')}
+        else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')netFail('Could not connect to the room.')})
+    }catch(e){netFail('Could not connect to the room.')}
+  },()=>netFail('Could not load online play. Check your internet and try again.'))}
+function netRecv(m){
+  if(!N||!m||typeof m!=='object')return;N.rx=Date.now();
+  if(m.t==='hi'){const n=cleanName(m.n)||(m.h?'Host':'Guest');
+    if(N.host){if(m.h)return;N.peer=n;N.names=[myName(),n];netSend({t:'hi',n:myName(),h:1})}
+    else if(m.h){N.peer=n;N.names=[n,myName()]}
+    if(S.state==='lobby')show('lobby')}
+  else if(m.t==='go'){if(!N.host)netGo(m.r|0,m.rounds===3?3:1)}
+  else if(m.t==='st'){if(S.mode==='net'&&!S.auth&&S.state==='play'){
+      const f=m.f;if(f&&f.length===3&&f[0]>=0&&f[0]<4&&f[1]>=0&&f[1]<4){if(!(S.flight&&S.flight.from===f[0]&&S.flight.to===f[1]&&Math.abs(S.flight.t-f[2])<.2))S.flight={from:f[0]|0,to:f[1]|0,t:+f[2]||0}}else S.flight=null;
+      if(m.h>=0&&m.h<4)S.holder=m.h|0;const st=Math.min(999,Math.max(0,m.s|0));if(st!==S.streak){S.streak=st;$('sc').textContent=st}}}
+  else if(m.t==='df'){if(S.mode==='net'&&S.auth){const u=+m.u,v=+m.v;if(isFinite(u)&&isFinite(v)){S.tdu=Math.max(-1.1,Math.min(1.1,u));S.tdv=Math.max(-1.1,Math.min(1.1,v))}}}
+  else if(m.t==='end'){if(m.r===N.round&&m.r!==N.done)netEnd(m.r,Math.min(999,Math.max(0,m.s|0)))}
+  else if(m.t==='bye')netFail('Your friend left the match.')}
+function netGo(r,rounds){if(!N)return;if(r===0){N.tot=[0,0];N.done=-1}N.round=r;N.rounds=rounds;N.goAt=Date.now()+2500;S.mode='net';S.auth=(r%2===N.idx);S.joy=null;reset();show('netready')}
+function netSnap(){netSend({t:'st',h:S.holder,f:S.flight?[S.flight.from,S.flight.to,+S.flight.t.toFixed(3)]:null,s:S.streak})}
+function netOver(){const r=N.round,s=S.streak;for(let i=0;i<3;i++)setTimeout(()=>netSend({t:'end',r:r,s:s}),i*250);netEnd(r,s)}
+function netEnd(r,s){if(!N||r===N.done)return;N.done=r;const p=r%2;N.tot[p]+=s;N.lastS=s;N.lastP=p;S.joy=null;
+  tone(180,.5,'sawtooth',.12,60);buzz(120);say('touch');setTimeout(()=>say('over'),1000);
+  if(r+1>=2*N.rounds)show('netfinal');
+  else{show('netbetween');if(N.host)setTimeout(()=>{if(N&&S.state==='netbetween'&&N.done===r){netSend({t:'go',r:r+1,rounds:N.rounds});netGo(r+1,N.rounds)}},3000)}}
+function netDef(dt){
+  if(S.flight){const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;f.t=Math.min(.98,f.t+dt*2.2*R/len)}
+  let dx0=cx+S.du*R,dy0=cy+S.dv*R;const a=Math.min(1,dt*14);S.jx+=((S.joy?S.joy.vx:0)-S.jx)*a;S.jy+=((S.joy?S.joy.vy:0)-S.jy)*a;dx0+=S.jx*J2*R*dt;dy0+=S.jy*J2*R*dt;
+  const k=Math.hypot(dx0-cx,dy0-cy);if(k>R*1.05){dx0=cx+(dx0-cx)/k*R*1.05;dy0=cy+(dy0-cy)/k*R*1.05}
+  S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;if(!isFinite(S.du)||!isFinite(S.dv)){S.du=0;S.dv=0}
+  S.netT+=dt;if(S.netT>=.083){S.netT=0;netSend({t:'df',u:+S.du.toFixed(3),v:+S.dv.toFixed(3)})}}
+function netInvite(){if(!N)return;const url=location.origin+location.pathname.replace(/index\.html$/,'')+'?room='+N.code,t='Play Borfu with me online! Room code: '+N.code;
+  try{if(navigator.share){navigator.share({title:'Borfu',text:t,url:url}).catch(()=>{});return}}catch(e){}
+  window.open('https://wa.me/?text='+encodeURIComponent(t+' '+url),'_blank')}
+function netClick(id){
+  if(id==='online'){show('online');return true}
+  if(id==='create'){netOpen(genCode(),true);return true}
+  if(id==='joinroom'){show('joinin');return true}
+  if(id==='joingo'){const c=String($('code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);if(c.length===5)netOpen(c,false);else{S.msg='Enter the 5-character room code.';show('msg')}return true}
+  if(id==='joinlink'){netOpen(S.room,false);return true}
+  if(id==='n1'||id==='n3'){if(N&&N.host&&N.peer){const rounds=id==='n1'?1:3;netSend({t:'go',r:0,rounds:rounds});netGo(0,rounds)}return true}
+  if(id==='nshare'){netInvite();return true}
+  if(id==='nleave'){netLeave();return true}
+  if(id==='nback'){show('online');return true}
+  return false}
+function netTick(){
+  if(!N)return;const t=Date.now();
+  if(t-N.pt>2000){N.pt=t;netSend({t:'ping'})}
+  if(S.state==='netready'&&t>=N.goAt){N.rx=t;show('play');return}
+  const live=S.state==='play'||S.state==='netready'||S.state==='netbetween'||(S.state==='lobby'&&N.peer);
+  if(live&&t-N.rx>7000)netFail('Lost connection to your friend.');
+  else if(S.state==='lobby'&&!N.host&&!N.peer&&t-N.t0>12000)netFail('No one is in that room. Check the code.')}
+setInterval(netTick,400);
 function loop(t){const dt=Math.min(.05,(t-S.last)/1000||0);S.last=t;update(dt);draw();requestAnimationFrame(loop)}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
 addEventListener('resize',size);size();show('menu');requestAnimationFrame(loop);
