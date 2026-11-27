@@ -2,6 +2,8 @@
 
 ![Tests](https://github.com/Benjamin-911/borfu/actions/workflows/test.yml/badge.svg)
 
+**Live:** https://borfu.netlify.app
+
 A lightweight, installable passing game. Keep the ball away from the defender in the middle and build your streak. Play solo, pass-and-play locally, or challenge a friend online with a room code.
 
 ## Files
@@ -25,7 +27,7 @@ node tools/serve.js
 
 The dev server applies the same `_headers` rules as production, so CSP and caching behave locally.
 
-For production, use a host that supports a `_headers` file — Netlify and Cloudflare Pages both do. GitHub Pages ignores `_headers`, so it should not be used without moving those headers into a meta tag or a proxy. HTTPS is required for service workers.
+The live site is deployed on Netlify, which applies `_headers` automatically. Netlify and Cloudflare Pages both support this file; GitHub Pages ignores it, so it should not be used without moving those headers into a meta tag or a proxy. HTTPS is required for service workers.
 
 ## Controls
 
