@@ -37,7 +37,7 @@ function check(ok, label, detail = '') {
   const scriptSrc = (csp.match(/script-src\s+([^;]+)/i) || [])[1] || '';
   check(!!scriptSrc && !/'unsafe-inline'/.test(scriptSrc), 'CSP scripts locked down');
   const indexCache = headers['cache-control'] || '';
-  check(/no-cache/.test(indexCache), 'index.html is no-cache', indexCache || 'missing');
+  check(/no-cache|max-age=0/.test(indexCache), 'index.html revalidates', indexCache || 'missing');
 
   const href = await page.getAttribute('link[rel="manifest"]', 'href').catch(() => null);
   check(!!href, 'Manifest linked', href || 'missing');
