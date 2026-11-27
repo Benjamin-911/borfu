@@ -42,11 +42,30 @@ PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` 
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:
 
-- a `scores` table with `nickname`, `streak`, and `created_at` columns
+- a `scores` table with `nickname`, `streak`, `ms`, and `created_at` columns
 - an RPC function `submit_score(p_nickname, p_streak, p_ms)`
 - Realtime broadcast enabled for room channels
 
-Keep RLS enabled, validate scores server-side, and rate-limit submissions. The public key is safe to ship; the backend should not trust client input.
+The public key is safe to ship; the backend should not trust client input.
+
+### Apply the security migration
+
+The migration in `supabase/migrations/20261127000000_harden_scores.sql` adds:
+
+- RLS on `scores` with public read access
+- revoked direct `insert` / `update` / `delete` for `anon` and `authenticated`
+- server-side validation of nickname, streak, and duration
+- a minimum plausible time per pass (`streak * 250ms`)
+- a per-nickname rate limit (5 submissions per 10 minutes)
+- indexes for the weekly and all-time leaderboard queries
+
+Apply it in the Supabase dashboard (SQL editor) or with the CLI:
+
+```bash
+supabase db push
+```
+
+Submissions fail with HTTP `422` for invalid scores and `429` when rate limited; the game shows a matching message.
 
 ## Tests
 
@@ -59,6 +78,16 @@ npm test
 The Playwright harness starts its own static server and checks the main flows, deep links, navigation, console errors, and viewport overflow at several sizes. Screenshots are written to `test-results/screenshots`.
 
 GitHub Actions runs the same suite on every push and pull request (`.github/workflows/test.yml`).
+
+### Online tests
+
+The online suite uses the real Supabase project, so it is opt-in:
+
+```bash
+ONLINE_TESTS=1 npx playwright test tests/online.spec.js
+```
+
+It opens two browser contexts, creates a room, joins it, starts a round, and checks the disconnect message.
 
 ## Production audit
 

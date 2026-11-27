@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,board:null,range:'week',room:'',msg:'',tdu:0,tdv:0,netT:0,auth:true};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
 let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board'}catch(e){}
@@ -30,7 +30,7 @@ function size(){
 }
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
-function reset(){S.netT=0;S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.tdu=S.du;S.tdv=S.dv;S.streak=0;$('sc').textContent='0'}
+function reset(){S.netT=0;S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.subStatus=0;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.tdu=S.du;S.tdv=S.dv;S.streak=0;$('sc').textContent='0'}
 const SB={url:'https://fsntmnhgdsalqtnfpgiz.supabase.co',key:'sb_publishable_x1FIeYMNKXtvejpj8Eh7lA_O9NcMqWJ'};   /* paste your Supabase project URL and anon key between the quotes */
 const sbOn=()=>!!(SB.url&&SB.key);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,8 +38,11 @@ function sbFetch(path,opt){const h={apikey:SB.key,'Content-Type':'application/js
 let NAMERE;try{NAMERE=new RegExp('[^\\p{L}\\p{N} _.-]','gu')}catch(e){NAMERE=/[^A-Za-z0-9 _.-]/g}
 function cleanName(v){return String(v||'').replace(NAMERE,'').replace(/\s+/g,' ').trim().slice(0,16)}
 async function submit(){
-  if(!sbOn()||!S.name||S.streak<1||S.subDone)return;S.subDone=true;
-  try{const r=await sbFetch('rpc/submit_score',{method:'POST',body:JSON.stringify({p_nickname:S.name,p_streak:S.streak,p_ms:Math.round(S.ms)})});S.subOk=r.ok}catch(e){S.subOk=false}
+  if(!sbOn()||!S.name||S.streak<1||S.subDone)return;
+  S.subDone=true;S.subStatus=0;
+  const ms=Math.round(S.ms);
+  if(S.streak>999||ms<0||ms>86400000||ms<S.streak*250){S.subOk=false;S.subStatus=422;if(S.state==='over')show('over');return}
+  try{const r=await sbFetch('rpc/submit_score',{method:'POST',body:JSON.stringify({p_nickname:S.name,p_streak:S.streak,p_ms:ms})});S.subOk=r.ok;S.subStatus=r.status}catch(e){S.subOk=false;S.subStatus=0}
   if(S.state==='over')show('over')}
 async function loadBoard(){
   S.board=null;
@@ -64,7 +67,13 @@ function share(){const url=location.origin+location.pathname.replace(/index\.htm
 function boardLine(){
   if(!sbOn())return '';
   if(!S.name)return '<div class="nickrow"><input id="nick" maxlength="16" placeholder="Nickname" autocomplete="off"><button id="savenick" class="primary">Save</button></div><p class="hint">Pick a nickname to post your score.</p>';
-  return '<p class="hint">'+(S.subOk===true?'Posted as '+esc(S.name)+'.':S.subOk===false?'Could not reach the scoreboard.':'Posting your score...')+'</p>'}
+  if(S.subOk===true)return '<p class="hint">Posted as '+esc(S.name)+'.</p>';
+  if(S.subOk===false){
+    const msg=S.subStatus===429?'Too many posts from this nickname. Try again in a few minutes.'
+      :S.subStatus===422?'That score could not be verified. Play another round and try again.'
+      :'Could not reach the scoreboard. Check your connection and try again.';
+    return '<p class="hint">'+msg+'</p>';}
+  return '<p class="hint">Posting your score...</p>';}
 const B=(id,label,cls='')=>'<button id="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
 function card(title,body,acts,eyebrow,hero){
   return '<section class="card">'+(eyebrow?'<span class="eyebrow">'+eyebrow+'</span>':'')+
@@ -116,7 +125,7 @@ function show(state){
     '<span class="flavor">Padi you don out</span><p>Streak <b>'+S.streak+'</b> · Best <b>'+S.best+'</b></p>'+
     (S.target?'<p class="hint">'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+boardLine(),
     [B('restart','Retry','primary'),B('share','Share streak'),(sbOn()?B('board','Scoreboard'):''),B('menu','Menu','ghost')].join(''),'Round over');
-  else if(state==='msg')ov.innerHTML=card('Online','<p>'+esc(S.msg)+'</p>',B('nleave','Back','primary'),'Connection');
+  else if(state==='msg')ov.innerHTML=card('Online','<p>'+esc(S.msg)+'</p>',(S.lastNet?B('nretry','Try again','primary'):'')+B('nleave','Back',S.lastNet?'ghost':'primary'),'Connection');
   else if(state==='online')ov.innerHTML=card('Play online','<p>Play with a friend on another phone. One of you creates a room and shares the code.</p>',[B('create','Create a room','primary'),B('joinroom','Join a room'),B('back','Back','ghost')].join(''),'Two phones');
   else if(state==='joinin')ov.innerHTML=card('Join a room','<p>Enter the 5-character code from your friend.</p><input id="code" maxlength="5" placeholder="Room code" autocomplete="off" autocapitalize="characters">',[B('joingo','Join','primary'),B('nback','Back','ghost')].join(''),'Room code');
   else if(state==='lobby'&&N){
@@ -270,10 +279,10 @@ const myName=()=>S.name||(N&&N.host?'Host':'Guest');
 function netSend(o){try{if(CH)CH.send({type:'broadcast',event:'m',payload:o})}catch(e){}}
 function netClose(){try{if(CH&&CLI)CLI.removeChannel(CH)}catch(e){}CH=null;CLI=null;N=null}
 function netFail(t){netClose();S.mode='one';S.joy=null;S.msg=t;show('msg')}
-function netLeave(){netSend({t:'bye'});netClose();S.mode='one';S.joy=null;reset();show('menu')}
+function netLeave(){netSend({t:'bye'});netClose();S.lastNet=null;S.mode='one';S.joy=null;reset();show('menu')}
 function loadSb(ok,fail){if(typeof supabase!=='undefined')return ok();try{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';sc.onload=()=>typeof supabase!=='undefined'?ok():fail();sc.onerror=fail;document.head.appendChild(sc)}catch(e){fail()}}
 function netOpen(code,host){
-  netClose();S.room='';N={code:code,host:host,idx:host?0:1,peer:'',names:['Host','Guest'],rounds:1,round:0,tot:[0,0],done:-1,lastS:0,lastP:0,rx:Date.now(),pt:0,goAt:0,t0:Date.now()};
+  netClose();S.room='';S.lastNet={code:code,host:host};N={code:code,host:host,idx:host?0:1,peer:'',names:['Host','Guest'],rounds:1,round:0,tot:[0,0],done:-1,lastS:0,lastP:0,rx:Date.now(),pt:0,goAt:0,t0:Date.now()};
   S.mode='net';S.auth=true;S.msg='Connecting...';show('msg');
   loadSb(()=>{
     try{CLI=supabase.createClient(SB.url,SB.key,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:25}}});
@@ -322,6 +331,7 @@ function netClick(id){
   if(id==='n1'||id==='n3'){if(N&&N.host&&N.peer){const rounds=id==='n1'?1:3;netSend({t:'go',r:0,rounds:rounds});netGo(0,rounds)}return true}
   if(id==='nshare'){netInvite();return true}
   if(id==='nleave'){netLeave();return true}
+  if(id==='nretry'){const l=S.lastNet;if(l)netOpen(l.code,l.host);else show('menu');return true}
   if(id==='nback'){show('online');return true}
   return false}
 function netTick(){
@@ -329,9 +339,11 @@ function netTick(){
   if(t-N.pt>2000){N.pt=t;netSend({t:'ping'})}
   if(S.state==='netready'&&t>=N.goAt){N.rx=t;show('play');return}
   const live=S.state==='play'||S.state==='netready'||S.state==='netbetween'||(S.state==='lobby'&&N.peer);
-  if(live&&t-N.rx>7000)netFail('Lost connection to your friend.');
+  if(live&&t-N.rx>10000)netFail('Lost connection to your friend.');
   else if(S.state==='lobby'&&!N.host&&!N.peer&&t-N.t0>12000)netFail('No one is in that room. Check the code.')}
 setInterval(netTick,400);
+addEventListener('pagehide',()=>{if(N)netSend({t:'bye'})});
+addEventListener('beforeunload',()=>{if(N)netSend({t:'bye'})});
 function loop(t){const dt=Math.min(.05,(t-S.last)/1000||0);S.last=t;update(dt);draw();requestAnimationFrame(loop)}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
 if(boot==='play'){S.mode='one';reset()}
