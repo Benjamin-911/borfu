@@ -1,5 +1,7 @@
 # Borfu
 
+![Tests](https://github.com/Benjamin-911/borfu/actions/workflows/test.yml/badge.svg)
+
 A lightweight, installable passing game. Keep the ball away from the defender in the middle and build your streak. Play solo, pass-and-play locally, or challenge a friend online with a room code.
 
 ## Files
@@ -21,7 +23,9 @@ node tools/serve.js
 # open http://127.0.0.1:4173
 ```
 
-For production, deploy to any static host and make sure `_headers` is applied. HTTPS is required for service workers.
+The dev server applies the same `_headers` rules as production, so CSP and caching behave locally.
+
+For production, use a host that supports a `_headers` file — Netlify and Cloudflare Pages both do. GitHub Pages ignores `_headers`, so it should not be used without moving those headers into a meta tag or a proxy. HTTPS is required for service workers.
 
 ## Controls
 
@@ -51,3 +55,15 @@ npm test
 ```
 
 The Playwright harness starts its own static server and checks the main flows, deep links, navigation, console errors, and viewport overflow at several sizes. Screenshots are written to `test-results/screenshots`.
+
+GitHub Actions runs the same suite on every push and pull request (`.github/workflows/test.yml`).
+
+## Production audit
+
+After deploying, run:
+
+```bash
+npm run audit:prod -- https://your-site.example
+```
+
+This checks HTTPS, the CSP header, cache headers, manifest and icons, service-worker registration, page errors, and horizontal overflow at a phone viewport. It exits non-zero if anything fails, so it can be wired into a deploy pipeline.

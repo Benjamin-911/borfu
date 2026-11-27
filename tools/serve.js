@@ -14,6 +14,37 @@ const types = {
   '.svg': 'image/svg+xml',
 };
 
+function loadHeaderRules() {
+  try {
+    const text = fs.readFileSync(path.join(root, '_headers'), 'utf8');
+    const rules = [];
+    let current = null;
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim() || line.trim().startsWith('#')) continue;
+      if (!/^\s/.test(line)) {
+        current = { pattern: line.trim(), headers: {} };
+        rules.push(current);
+      } else if (current) {
+        const split = line.indexOf(':');
+        if (split > 0) current.headers[line.slice(0, split).trim()] = line.slice(split + 1).trim();
+      }
+    }
+    return rules;
+  } catch (e) {
+    return [];
+  }
+}
+
+const headerRules = loadHeaderRules();
+
+function headersFor(urlPath) {
+  const headers = {};
+  for (const rule of headerRules) {
+    if (rule.pattern === '/*' || rule.pattern === urlPath) Object.assign(headers, rule.headers);
+  }
+  return headers;
+}
+
 const server = http.createServer((req, res) => {
   let urlPath = decodeURIComponent(req.url.split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
@@ -27,10 +58,10 @@ const server = http.createServer((req, res) => {
       res.writeHead(404);
       return res.end('Not found');
     }
-    res.writeHead(200, {
+    res.writeHead(200, Object.assign({
       'Content-Type': types[path.extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
-    });
+    }, headersFor(urlPath)));
     res.end(data);
   });
 });
