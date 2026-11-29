@@ -48,6 +48,10 @@ The first time someone plays solo, a short interactive tutorial runs on the real
 
 It can be skipped at any point, and replayed from **How to play → Tutorial**. The completion flag is stored in `localStorage` under `borfu-tutorial`.
 
+## Install app
+
+The menu shows an install card when the browser offers `beforeinstallprompt`, or when the device is iOS and the app is not already running standalone. Tapping it opens the native install prompt; iOS gets **Add to Home Screen** instructions instead. The card is hidden in standalone mode and after `appinstalled`. On short landscape screens it collapses to an **Install app** button so the menu still fits.
+
 ## Supabase
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:

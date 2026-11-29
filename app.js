@@ -20,6 +20,33 @@ const TUT_CAP={
 };
 const TUT_STEP={demo:0,try:1,streak:2,defender:3,controls:4};
 const TUT_NEXT={streak:'Next',defender:'Next',controls:"Let's play"};
+let installEvt=null,installed=false;
+function isStandalone(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}catch(e){return false}}
+function isIOS(){const ua=navigator.userAgent||'';return /iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1)}
+function canInstall(){return !isStandalone()&&!installed&&(!!installEvt||isIOS())}
+function installBlock(){
+  if(!canInstall())return '';
+  const ios=isIOS()&&!installEvt;
+  return '<div class="install"><div class="install-txt"><b>Install Borfu</b><span>'+(ios?'Add it to your home screen for full-screen, offline play.':'Play offline and full screen.')+'</span></div>'+B('install',ios?'How to':'Install','primary small')+'</div>';
+}
+async function doInstall(){
+  if(installEvt){
+    const evt=installEvt;
+    try{
+      evt.prompt();
+      const choice=await evt.userChoice;
+      installEvt=null;
+      if(choice&&choice.outcome==='accepted'){installed=true;toast('Installing Borfu...')}
+      else toast('You can install later from the browser menu.');
+    }catch(e){installEvt=null;toast('Use your browser menu to install.')}
+    if(S.state==='menu')show('menu');
+    return;
+  }
+  if(isIOS()){show('installhelp');return}
+  toast('Use your browser menu to install.');
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;setTimeout(()=>{if(S.state==='menu')show('menu')},0)});
+addEventListener('appinstalled',()=>{installed=true;installEvt=null;toast('Borfu installed');if(S.state==='menu')show('menu')});
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
 const P=i=>({x:cx+R*Math.cos(ANG[i]),y:cy+R*Math.sin(ANG[i])});
 const pr=()=>Math.max(14,R*.1);
@@ -188,10 +215,12 @@ function show(state){
     acts.push(B('play','Play solo','primary'),B('two','2 players'));
     if(sbOn())acts.push(B('online','Play online'),B('board','Scoreboard'));
     acts.push(B('how','How to play'),B('settings','Settings','ghost'));
+    if(canInstall())acts.push(B('install','Install app','ghost install-act'));
     ov.innerHTML=card('Borfu',
       (S.room&&sbOn()?'<p class="pill">Friend invite · room '+esc(S.room)+'</p>':'')+
       (S.target?'<p class="pill">Challenge: beat a streak of '+S.target+'</p>':'')+
-      '<p>Keep the ball away from the defender. Every clean pass adds to your streak.</p>',acts.join(''),'Street passing game',true)}
+      '<p>Keep the ball away from the defender. Every clean pass adds to your streak.</p>'+
+      installBlock(),acts.join(''),'Street passing game',true)}
   else if(state==='setup')ov.innerHTML=card('2 players','<p>One phone, two thumbs. Choose how many rounds each player passes.</p>',[B('r1','One round each','primary'),B('r3','Three rounds each'),B('back','Back','ghost')].join(''),'Local match');
   else if(state==='ready'){const p=S.round%2;ov.innerHTML=card('Round '+(S.round+1)+' of '+2*S.rounds,'<p><b>Player '+(p+1)+'</b> passes with the arrows.</p><p><b>Player '+(2-p)+'</b> defends by dragging in the red zone.</p>',[B('go','Start','primary'),B('menu','Quit to menu','ghost')].join(''),'Get ready')}
   else if(state==='between'){const p=(S.round-1)%2;ov.innerHTML=card('A touch am!','<span class="flavor">Padi you don out</span><p>Player '+(p+1)+' got a streak of '+S.lastStreak+'.</p>',B('next','Next round','primary'),'Round over')}
@@ -208,6 +237,11 @@ function show(state){
     '<div class="court"><span class="seat s0"></span><span class="seat s1"></span><span class="seat s2"></span><span class="seat s3"></span><span class="def"></span><span class="ball"></span></div>'+
     '<ol class="steps"><li>Pass the ball to any corner. Tap a teammate, swipe toward one, or press an arrow key.</li><li>The defender in the middle chases the ball and gets faster every 3 passes.</li><li>Keep passing to grow your streak. A touch means you are out.</li><li>With a friend? Choose 2 players: one passes, one defends in the red zone.</li></ol>',
     [B('play','Play solo','primary'),B('tutgo','Tutorial','ghost'),B('back','Back','ghost')].join(''),'Quick guide');
+  else if(state==='installhelp')ov.innerHTML=card('Install Borfu',
+    '<p>Add Borfu to your home screen for full-screen, offline play.</p>'+
+    '<ol class="steps"><li>Open Borfu in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>'+
+    '<p class="hint">On Android, open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>. On desktop, use the install icon in the address bar.</p>',
+    B('back','Done','primary'),'Install');
   else if(state==='settings')ov.innerHTML=card('Settings',
     '<div class="settings"><div class="fieldrow"><span>Sound</span>'+B('snd',S.mute?'Off':'On','small')+'</div>'+
     '<div class="fieldrow"><span>Controls</span>'+B('ctl',S.ctl==='stick'?'Joystick':'Arrow pad','small')+'</div>'+
@@ -248,6 +282,7 @@ $('ov').onclick=e=>{
   if(netClick(id))return;
   if(id==='play'){startSolo()}
   else if(id==='tutgo')startTut();
+  else if(id==='install'){doInstall();return}
   else if(id==='restart'){reset();show('play')}
   else if(id==='two')show('setup');
   else if(id==='r1'||id==='r3'){S.mode='two';S.rounds=id==='r1'?1:3;S.round=0;S.tot=[0,0];reset();show('ready')}
