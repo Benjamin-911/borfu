@@ -9,6 +9,17 @@ let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play'
 const J2=1.5;
 let N=null,CLI=null,CH=null;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
+const TUT={on:false,phase:'demo',auto:0,pending:-1,pendingT:0,passes:0};
+let tutSeen=false;try{tutSeen=localStorage.getItem('borfu-tutorial')==='1'}catch(e){}
+const TUT_CAP={
+  demo:'Watch — tap a teammate to pass the ball.',
+  try:'Your turn. Tap any teammate to pass.',
+  streak:'Nice — {n} in a row! Every clean pass adds to your streak.',
+  defender:'The defender chases the ball and gets faster every 3 passes.',
+  controls:'Swipe, use the on-screen controls, or press the arrow keys. P pauses the game.'
+};
+const TUT_STEP={demo:0,try:1,streak:2,defender:3,controls:4};
+const TUT_NEXT={streak:'Next',defender:'Next',controls:"Let's play"};
 const ANG=[-Math.PI/2,0,Math.PI/2,Math.PI];
 const P=i=>({x:cx+R*Math.cos(ANG[i]),y:cy+R*Math.sin(ANG[i])});
 const pr=()=>Math.max(14,R*.1);
@@ -24,9 +35,10 @@ function size(){
   const fieldW=two?Math.max(zx-gutter,80):W;
   const top=clamp(H*.055,42,64),bottom=clamp(H*.045,12,26);
   Z={on:two,x:zx,y:top,w:zw,h:Math.max(H-top-bottom,80)};
-  const usableH=H-clamp(H*.1,28,72);
+  const tutTop=TUT.on?clamp(H*.3,110,180):0;
+  const usableH=H-clamp(H*.1,28,72)-tutTop;
   R=two?Math.min(fieldW*.28,usableH*.38,zw*.42):Math.min(W*.3,usableH*.4);
-  R=Math.max(R,22);cx=two?gutter+fieldW/2:W/2;cy=H/2+clamp(H*.01,0,10);
+  R=Math.max(R,22);cx=two?gutter+fieldW/2:W/2;cy=H/2+clamp(H*.01,0,10)+tutTop/2;
 }
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
@@ -74,6 +86,88 @@ function boardLine(){
       :'Could not reach the scoreboard. Check your connection and try again.';
     return '<p class="hint">'+msg+'</p>';}
   return '<p class="hint">Posting your score...</p>';}
+function tutTap(j,show){
+  const e=$('tuttap');
+  if(!show||j<0){e.hidden=true;return}
+  const p=P(j);e.style.left=p.x+'px';e.style.top=p.y+'px';e.hidden=false;
+}
+function tutRender(){
+  const cap=$('tutcap');
+  cap.textContent=(TUT_CAP[TUT.phase]||'').replace('{n}',S.streak);
+  const dots=$('tutdots');dots.innerHTML='';
+  for(let i=0;i<5;i++){const d=document.createElement('i');if(i===TUT_STEP[TUT.phase])d.className='on';dots.appendChild(d)}
+  const label=TUT_NEXT[TUT.phase]||'';
+  const next=$('tutnext');
+  next.hidden=!label;if(label)next.textContent=label;
+  const ctl=TUT.phase==='controls';
+  $('pad').hidden=!(ctl&&S.ctl!=='stick');
+  $('stick').hidden=!(ctl&&S.ctl==='stick');
+  if(label){try{next.focus({preventScroll:true})}catch(e){}}
+}
+function startTut(){
+  TUT.on=true;TUT.phase='demo';TUT.auto=.5;TUT.pending=-1;TUT.pendingT=0;TUT.passes=0;
+  S.mode='one';reset();show('play');
+  $('hud').hidden=true;$('tut').hidden=false;tutTap(-1,false);tutRender();
+}
+function endTut(play){
+  TUT.on=false;TUT.pending=-1;tutTap(-1,false);
+  $('tut').hidden=true;$('hud').hidden=false;
+  try{localStorage.setItem('borfu-tutorial','1');tutSeen=true}catch(e){}
+  if(play){S.mode='one';reset();show('play')}else show('menu');
+}
+function startSolo(){
+  if(!tutSeen&&!S.best){startTut();return}
+  S.mode='one';reset();show('play');
+}
+function tutUpdate(dt){
+  if(S.flight){
+    const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;
+    f.t+=dt*2.2*R/len;
+    if(f.t>=1){
+      S.holder=f.to;S.flight=null;S.streak++;$('sc').textContent=S.streak;lvlText();
+      tone(note(S.streak),.2,'sine',.14);buzz(12);
+      if(TUT.phase==='demo'){
+        if(TUT.passes>=3){TUT.phase='try';TUT.auto=1.2;tutRender()}
+        else TUT.auto=.7;
+      }else if(TUT.phase==='try'){
+        TUT.phase='streak';tutTap(-1,false);tutRender();
+      }
+    }
+  }
+  const bp=ballPos();let dx0=cx+S.du*R,dy0=cy+S.dv*R;
+  const sp=1.1*R*dt,dx=bp.x-dx0,dy=bp.y-dy0,dist=Math.hypot(dx,dy)||1,m=Math.min(sp,dist);
+  dx0+=dx/dist*m;dy0+=dy/dist*m;
+  const k=Math.hypot(dx0-cx,dy0-cy);
+  if(k>R*.6){dx0=cx+(dx0-cx)/k*R*.6;dy0=cy+(dy0-cy)/k*R*.6}
+  S.du=(dx0-cx)/R;S.dv=(dy0-cy)/R;
+  if(TUT.phase==='demo'&&!S.flight){
+    if(TUT.pending>=0){
+      TUT.pendingT-=dt;
+      if(TUT.pendingT<=0){
+        const j=TUT.pending;TUT.pending=-1;tutTap(-1,false);
+        if(j!==S.holder){TUT.passes++;goIdx(j)}
+      }
+    }else{
+      TUT.auto-=dt;
+      if(TUT.auto<=0){
+        let j;do{j=Math.floor(Math.random()*4)}while(j===S.holder);
+        TUT.pending=j;TUT.pendingT=.55;tutTap(j,true);
+      }
+    }
+  }else if(TUT.phase==='try'&&!S.flight){
+    TUT.auto-=dt;
+    if(TUT.auto<=0){
+      let j;do{j=Math.floor(Math.random()*4)}while(j===S.holder);
+      tutTap(j,true);TUT.auto=1.6;
+    }
+  }
+}
+$('tutnext').onclick=()=>{
+  if(TUT.phase==='streak'){TUT.phase='defender';tutRender()}
+  else if(TUT.phase==='defender'){TUT.phase='controls';tutRender()}
+  else if(TUT.phase==='controls')endTut(true);
+};
+$('tutskip').onclick=()=>endTut(true);
 const B=(id,label,cls='')=>'<button id="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
 function card(title,body,acts,eyebrow,hero){
   return '<section class="card">'+(eyebrow?'<span class="eyebrow">'+eyebrow+'</span>':'')+
@@ -81,7 +175,7 @@ function card(title,body,acts,eyebrow,hero){
 function show(state){
   S.state=state;if(state==='menu')S.mode='one';size();
   const ov=$('ov');
-  $('pb').hidden=state!=='play'||S.mode==='net';
+  $('pb').hidden=state!=='play'||S.mode==='net'||TUT.on;
   const usePad=S.ctl==='arrows'||S.mode==='two';
   $('pad').hidden=state!=='play'||!usePad||(S.mode==='net'&&!S.auth);
   $('stick').hidden=state!=='play'||S.ctl!=='stick'||zoneOn();
@@ -113,7 +207,7 @@ function show(state){
   else if(state==='how')ov.innerHTML=card('How to play',
     '<div class="court"><span class="seat s0"></span><span class="seat s1"></span><span class="seat s2"></span><span class="seat s3"></span><span class="def"></span><span class="ball"></span></div>'+
     '<ol class="steps"><li>Pass the ball to any corner. Tap a teammate, swipe toward one, or press an arrow key.</li><li>The defender in the middle chases the ball and gets faster every 3 passes.</li><li>Keep passing to grow your streak. A touch means you are out.</li><li>With a friend? Choose 2 players: one passes, one defends in the red zone.</li></ol>',
-    [B('play','Play solo','primary'),B('back','Back','ghost')].join(''),'Quick guide');
+    [B('play','Play solo','primary'),B('tutgo','Tutorial','ghost'),B('back','Back','ghost')].join(''),'Quick guide');
   else if(state==='settings')ov.innerHTML=card('Settings',
     '<div class="settings"><div class="fieldrow"><span>Sound</span>'+B('snd',S.mute?'Off':'On','small')+'</div>'+
     '<div class="fieldrow"><span>Controls</span>'+B('ctl',S.ctl==='stick'?'Joystick':'Arrow pad','small')+'</div>'+
@@ -152,7 +246,8 @@ function over(){
 $('ov').onclick=e=>{
   const btn=e.target.closest('button'),id=btn?btn.id:'';
   if(netClick(id))return;
-  if(id==='play'){S.mode='one';reset();show('play')}
+  if(id==='play'){startSolo()}
+  else if(id==='tutgo')startTut();
   else if(id==='restart'){reset();show('play')}
   else if(id==='two')show('setup');
   else if(id==='r1'||id==='r3'){S.mode='two';S.rounds=id==='r1'?1:3;S.round=0;S.tot=[0,0];reset();show('ready')}
@@ -179,15 +274,16 @@ addEventListener('keydown',e=>{
   if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
   const k=e.key.length===1?e.key.toLowerCase():e.key;
   if(k==='p'||k==='Escape'){
+    if(TUT.on){if(k==='Escape'){e.preventDefault();endTut(true)}return}
     if(S.state==='play'&&S.mode!=='net'){e.preventDefault();say('oops');show('pause')}
     else if(S.state==='pause'){e.preventDefault();show('play')}
     return}
   if(e.repeat||S.state!=='play')return;
   const i=KEYS[k];if(i!=null){e.preventDefault();press(i)}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.state==='play'&&S.mode!=='net')show('pause')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.state==='play'&&S.mode!=='net'&&!TUT.on)show('pause')});
 function aim(x,y,sw){const h=P(S.holder);let best=-1,bs=-1e9;for(let i=0;i<4;i++){if(i===S.holder)continue;const p=P(i);let v;if(sw)v=((p.x-h.x)*sw.x+(p.y-h.y)*sw.y)/(Math.hypot(p.x-h.x,p.y-h.y)*Math.hypot(sw.x,sw.y));else v=-Math.hypot(p.x-x,p.y-y);if(v>bs){bs=v;best=i}}return best}
-function goIdx(j){S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};for(const row of S.hist)for(let k=0;k<4;k++)row[k]*=.9;S.hist[S.holder][j]++;S.mark={i:j,t:.3};if(S.mode==='net')netSnap()}
+function goIdx(j){if(TUT.on)tutTap(-1,false);S.minD=1e9;thud();tone(note(S.streak),.12,'triangle',.1);S.flight={from:S.holder,to:j,t:0};for(const row of S.hist)for(let k=0;k<4;k++)row[k]*=.9;S.hist[S.holder][j]++;S.mark={i:j,t:.3};if(S.mode==='net')netSnap()}
 const stick=$('stick'),knob=$('knob');let sid=null,armed=true;
 function stickMove(e){const r=stick.getBoundingClientRect(),mx=r.left+r.width/2,my=r.top+r.height/2;let dx=e.clientX-mx,dy=e.clientY-my;const m=Math.hypot(dx,dy),max=r.width*.32||48,k=m>max?max/m:1;dx*=k;dy*=k;knob.style.transform='translate('+dx+'px,'+dy+'px)';const f=Math.min(1,m/max);
   let idx=-1;if(f>.35){idx=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);if(idx===S.holder)idx=-1}
@@ -196,8 +292,8 @@ function stickEnd(e){if(e.pointerId!==sid)return;sid=null;S.aim=-1;knob.style.tr
 stick.addEventListener('pointerdown',e=>{e.preventDefault();sid=e.pointerId;try{stick.setPointerCapture(sid)}catch(err){}armed=true;stickMove(e)});
 stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)stickMove(e)});
 stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);
-function go(x,y,sw){if(S.mode==='net'&&!S.auth)return;const j=aim(x,y,sw);if(j>=0)goIdx(j)}
-function press(i){if(S.state!=='play'||i===S.holder||(S.mode==='net'&&!S.auth))return;if(S.flight){S.q={j:i,t:1.2};return}goIdx(i)}
+function go(x,y,sw){if(S.mode==='net'&&!S.auth)return;if(TUT.on&&TUT.phase!=='try'&&TUT.phase!=='controls')return;const j=aim(x,y,sw);if(j>=0)goIdx(j)}
+function press(i){if(S.state!=='play'||i===S.holder||(S.mode==='net'&&!S.auth))return;if(TUT.on&&TUT.phase!=='try'&&TUT.phase!=='controls')return;if(S.flight){S.q={j:i,t:1.2};return}goIdx(i)}
 [['pu',0],['pr',1],['pd',2],['pl',3]].forEach(([id,i])=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();press(i)}));
 let p0=null;
 cv.addEventListener('pointerdown',e=>{
@@ -216,6 +312,7 @@ function update(dt){
   if(S.state!=='play')return;
   if(!(dt>0)||!(R>0))return;
   if(dt>.05)dt=.05;
+  if(TUT.on){tutUpdate(dt);return}
   if(S.mode==='net'&&!S.auth){netDef(dt);return}
   S.ms+=dt*1000;
   if(S.q){S.q.t-=dt;if(S.q.t<=0)S.q=null}
@@ -349,4 +446,4 @@ try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}ca
 if(boot==='play'){S.mode='one';reset()}
 else if(boot==='two'){S.mode='two';S.rounds=1;S.round=0;S.tot=[0,0];reset();boot='ready'}
 else if(boot==='board')S.board=null;
-addEventListener('resize',size);size();show(boot);if(boot==='board')loadBoard();requestAnimationFrame(loop);
+addEventListener('resize',size);size();show(boot);if(boot==='play'&&!tutSeen&&!S.best)startTut();if(boot==='board')loadBoard();requestAnimationFrame(loop);

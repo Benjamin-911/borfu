@@ -6,6 +6,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/rest/v1/**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   );
+  await page.addInitScript(() => {
+    try { localStorage.setItem('borfu-tutorial', '1') } catch (e) {}
+  });
   await page.goto('/');
 });
 

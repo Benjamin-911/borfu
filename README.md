@@ -38,6 +38,16 @@ The live site is deployed on Netlify, which applies `_headers` automatically. Ne
 
 PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` opens the scoreboard.
 
+## Tutorial
+
+The first time someone plays solo, a short interactive tutorial runs on the real pitch:
+
+1. A scripted demo passes the ball a few times and shows the defender.
+2. The player is asked to make a pass themselves.
+3. Short steps explain the streak, the defender, and the controls.
+
+It can be skipped at any point, and replayed from **How to play → Tutorial**. The completion flag is stored in `localStorage` under `borfu-tutorial`.
+
 ## Supabase
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:
