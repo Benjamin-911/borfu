@@ -26,6 +26,7 @@ button.small{min-height:44px;padding:0 14px;font-size:13px}
 #ov{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));background:rgba(8,10,13,.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #ov:empty{display:none}
 .card{width:min(560px,100%);max-height:100%;overflow-y:auto;padding:clamp(20px,3.5vh,36px);text-align:center;border:1px solid rgba(246,241,231,.16);border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(40,48,58,.97),rgba(22,27,33,.98));box-shadow:0 28px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+.card:focus{outline:none}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 .eyebrow{display:inline-block;margin-bottom:12px;padding:5px 12px;border:1px solid rgba(255,200,87,.3);border-radius:999px;background:rgba(255,200,87,.1);color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .card h1,.card h2{margin:0 0 8px;font-weight:800;line-height:1.05;letter-spacing:-.03em}
@@ -97,7 +98,7 @@ input::placeholder{color:#7f8995}
 #tutcap{margin:0;font-size:clamp(13px,2.4vh,16px);line-height:1.35;font-weight:650;color:var(--text)}
 #tutcap b{color:var(--accent)}
 .tutacts{display:flex;justify-content:center;gap:8px;margin-top:9px}
-.tutacts button{min-height:38px;padding:0 14px;font-size:13px}
+.tutacts button{min-height:44px;padding:0 14px;font-size:13px}
 #tuttap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid var(--accent);border-radius:50%;background:rgba(255,200,87,.12);pointer-events:none;animation:tapPulse 1.15s ease-out infinite}
 #tuttap span{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);padding:2px 8px;border-radius:999px;background:rgba(15,19,24,.85);font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
 @keyframes tapPulse{0%{box-shadow:0 0 0 0 rgba(255,200,87,.5)}70%{box-shadow:0 0 0 18px rgba(255,200,87,0)}100%{box-shadow:0 0 0 0 rgba(255,200,87,0)}}

@@ -62,6 +62,12 @@ The menu shows a daily target derived from the local date (8–22 passes), so it
 
 Weeks are ISO weeks. The scoreboard's **This week** view filters from Monday 00:00 local, and the menu shows the current season plus your local weekly best (`borfu-week`).
 
+## Accessibility and performance
+
+Screens are rendered as a labelled modal dialog, and focus moves to the card heading when a screen opens. `Escape` closes sub-screens back to the menu. The canvas, nickname, and room-code inputs have accessible names, the streak is a polite live region, and reduced-motion preferences are respected.
+
+The canvas only redraws while a game is running or after a state change or resize, so menus, pause screens, and results do not keep rendering frames.
+
 ## Supabase
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:

@@ -1,7 +1,7 @@
 
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
-let W,H,R,cx,cy;
+let W,H,R,cx,cy,dirty=true;
 const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.beat=S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
@@ -65,7 +65,7 @@ function size(){
   const tutTop=TUT.on?clamp(H*.3,110,180):0;
   const usableH=H-clamp(H*.1,28,72)-tutTop;
   R=two?Math.min(fieldW*.28,usableH*.38,zw*.42):Math.min(W*.3,usableH*.4);
-  R=Math.max(R,22);cx=two?gutter+fieldW/2:W/2;cy=H/2+clamp(H*.01,0,10)+tutTop/2;
+  R=Math.max(R,22);cx=two?gutter+fieldW/2:W/2;cy=H/2+clamp(H*.01,0,10)+tutTop/2;dirty=true;
 }
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
@@ -198,7 +198,7 @@ async function shareCard(){
 }
 function boardLine(){
   if(!sbOn())return '';
-  if(!S.name)return '<div class="nickrow"><input id="nick" maxlength="16" placeholder="Nickname" autocomplete="off"><button id="savenick" class="primary">Save</button></div><p class="hint">Pick a nickname to post your score.</p>';
+  if(!S.name)return '<div class="nickrow"><input id="nick" maxlength="16" placeholder="Nickname" aria-label="Nickname" autocomplete="off"><button id="savenick" class="primary">Save</button></div><p class="hint">Pick a nickname to post your score.</p>';
   if(S.subOk===true)return '<p class="hint">Posted as '+esc(S.name)+'.</p>';
   if(S.subOk===false){
     const msg=S.subStatus===429?'Too many posts from this nickname. Try again in a few minutes.'
@@ -293,10 +293,10 @@ $('tutnext').onclick=()=>{
 $('tutskip').onclick=()=>endTut(true);
 const B=(id,label,cls='')=>'<button id="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
 function card(title,body,acts,eyebrow,hero){
-  return '<section class="card">'+(eyebrow?'<span class="eyebrow">'+eyebrow+'</span>':'')+
-    (hero?'<h1>'+title+'</h1>':'<h2>'+title+'</h2>')+body+(acts?'<div class="acts">'+acts+'</div>':'')+'</section>'}
+  return '<section class="card" tabindex="-1">'+(eyebrow?'<span class="eyebrow">'+eyebrow+'</span>':'')+
+    (hero?'<h1 id="cardtitle">'+title+'</h1>':'<h2 id="cardtitle">'+title+'</h2>')+body+(acts?'<div class="acts">'+acts+'</div>':'')+'</section>'}
 function show(state){
-  S.state=state;if(state==='menu')S.mode='one';size();
+  S.state=state;if(state==='menu')S.mode='one';size();dirty=true;
   const ov=$('ov');
   $('pb').hidden=state!=='play'||S.mode==='net'||TUT.on;
   const usePad=S.ctl==='arrows'||S.mode==='two';
@@ -359,7 +359,7 @@ function show(state){
     [B('shareimg','Share','primary'),B('savecard','Save image'),B('cardback','Back','ghost')].join(''),'Result card')}
   else if(state==='msg')ov.innerHTML=card('Online','<p>'+esc(S.msg)+'</p>',(S.lastNet?B('nretry','Try again','primary'):'')+B('nleave','Back',S.lastNet?'ghost':'primary'),'Connection');
   else if(state==='online')ov.innerHTML=card('Play online','<p>Play with a friend on another phone. One of you creates a room and shares the code.</p>',[B('create','Create a room','primary'),B('joinroom','Join a room'),B('back','Back','ghost')].join(''),'Two phones');
-  else if(state==='joinin')ov.innerHTML=card('Join a room','<p>Enter the 5-character code from your friend.</p><input id="code" maxlength="5" placeholder="Room code" autocomplete="off" autocapitalize="characters">',[B('joingo','Join','primary'),B('nback','Back','ghost')].join(''),'Room code');
+  else if(state==='joinin')ov.innerHTML=card('Join a room','<p>Enter the 5-character code from your friend.</p><input id="code" maxlength="5" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters">',[B('joingo','Join','primary'),B('nback','Back','ghost')].join(''),'Room code');
   else if(state==='lobby'&&N){
     let body,acts=[];
     if(N.host){body=N.peer?'<p><b>'+esc(N.peer)+'</b> joined. How many rounds should each of you pass?</p>':'<p>Waiting for a friend. Send them the code or invite link.</p>';
@@ -372,6 +372,8 @@ function show(state){
   else if(state==='netbetween'&&N)ov.innerHTML=card('A touch am!','<span class="flavor">Padi you don out</span><p><b>'+esc(N.names[N.lastP])+'</b> got a streak of '+N.lastS+'.</p><p class="hint">Next round starting...</p>','','Round over');
   else if(state==='netfinal'&&N){const a=N.tot[0],b=N.tot[1];ov.innerHTML=card(a===b?'Draw':esc(N.names[a>b?0:1])+' wins','<p>'+esc(N.names[0])+': <b>'+a+'</b> · '+esc(N.names[1])+': <b>'+b+'</b></p>'+(N.host?'':'<p class="hint">Waiting for the host to start another game...</p>'),[N.host?B('n1','Play again','primary'):'',B('nleave','Menu','ghost')].join(''),'Match complete')}
   else ov.innerHTML='';
+  const c=ov.querySelector('.card');
+  if(c){try{c.focus({preventScroll:true})}catch(e){}}
 }
 function over(){
   if(S.mode==='net'){netOver();return}
@@ -421,6 +423,12 @@ addEventListener('keydown',e=>{
     if(TUT.on){if(k==='Escape'){e.preventDefault();endTut(true)}return}
     if(S.state==='play'&&S.mode!=='net'){e.preventDefault();say('oops');show('pause')}
     else if(S.state==='pause'){e.preventDefault();show('play')}
+    else if(k==='Escape'){
+      if(S.state==='sharecard'){e.preventDefault();show('over')}
+      else if(S.state==='settings'){e.preventDefault();show(S.settingsFrom||'menu')}
+      else if(S.state==='joinin'){e.preventDefault();show('online')}
+      else if(S.state==='how'||S.state==='board'||S.state==='setup'||S.state==='online'||S.state==='installhelp'){e.preventDefault();show('menu')}
+    }
     return}
   if(e.repeat||S.state!=='play')return;
   const i=KEYS[k];if(i!=null){e.preventDefault();press(i)}
@@ -585,7 +593,7 @@ function netTick(){
 setInterval(netTick,400);
 addEventListener('pagehide',()=>{if(N)netSend({t:'bye'})});
 addEventListener('beforeunload',()=>{if(N)netSend({t:'bye'})});
-function loop(t){const dt=Math.min(.05,(t-S.last)/1000||0);S.last=t;update(dt);draw();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-S.last)/1000||0);S.last=t;update(dt);if(S.state==='play'||dirty){draw();dirty=false}requestAnimationFrame(loop)}
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
 if(boot==='play'){S.mode='one';reset()}
 else if(boot==='two'){S.mode='two';S.rounds=1;S.round=0;S.tot=[0,0];reset();boot='ready'}
