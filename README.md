@@ -56,6 +56,12 @@ The menu shows an install card when the browser offers `beforeinstallprompt`, or
 
 After a solo run, **Share streak** opens a preview of a generated 1080×1080 result card. The card is drawn on a canvas with the streak, best, nickname, and a challenge link. **Share** sends the JPEG through the Web Share API when the browser supports files; otherwise it saves the image. **Save image** downloads it directly. The card is cached per run so it is only drawn once.
 
+## Daily challenge and seasons
+
+The menu shows a daily target derived from the local date (8–22 passes), so it changes at midnight and is the same for everyone that day. Best and completion are stored in `localStorage` under `borfu-daily`; attempts are unlimited, and replaying keeps the same target.
+
+Weeks are ISO weeks. The scoreboard's **This week** view filters from Monday 00:00 local, and the menu shows the current season plus your local weekly best (`borfu-week`).
+
 ## Supabase
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:

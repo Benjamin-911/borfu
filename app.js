@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true};
-try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.target=Math.min(999,+m[1])}catch(e){}
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true};
+try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.beat=S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
 let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board'}catch(e){}
 const J2=1.5;
@@ -85,7 +85,7 @@ async function submit(){
   if(S.state==='over')show('over')}
 async function loadBoard(){
   S.board=null;
-  try{let q='scores?select=nickname,streak&order=streak.desc,created_at.asc&limit=100';if(S.range==='week')q+='&created_at=gte.'+encodeURIComponent(new Date(Date.now()-7*864e5).toISOString());
+  try{let q='scores?select=nickname,streak&order=streak.desc,created_at.asc&limit=100';if(S.range==='week')q+='&created_at=gte.'+encodeURIComponent(weekStart().toISOString());
     const r=await sbFetch(q);if(!r.ok)throw 0;const rows=await r.json(),seen={},out=[];
     for(const x of rows){const k=String(x.nickname).toLowerCase();if(!seen[k]){seen[k]=1;out.push(x)}if(out.length>=20)break}
     S.board=out}catch(e){S.board='err'}
@@ -101,7 +101,33 @@ function buzz(ms){try{if(!S.mute)navigator.vibrate(ms)}catch(e){}}
 const PENT=[0,2,4,7,9];
 const note=n=>220*Math.pow(2,(PENT[n%5]+12*(Math.floor(n/5)%3))/12);
 document.addEventListener('pointerdown',unlock);
-function lvlText(){if(S.mode==='net'&&N){$('bs').textContent=N.names[N.round%2]+' passes · Round '+Math.min(N.round+1,2*N.rounds)+' of '+2*N.rounds;return}if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes · Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.best?' · Best '+S.best:'')}
+function lvlText(){if(S.mode==='net'&&N){$('bs').textContent=N.names[N.round%2]+' passes · Round '+Math.min(N.round+1,2*N.rounds)+' of '+2*N.rounds;return}if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes · Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.daily?' · Daily '+S.target:(S.best?' · Best '+S.best:''))}
+const pad2=n=>String(n).padStart(2,'0');
+function dayKey(d){d=d||new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function dailyTarget(){return 8+hashStr(dayKey())%15}
+function readStore(k){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:null}catch(e){return null}}
+function writeStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function dailyState(){const key=dayKey();let d=readStore('borfu-daily');if(!d||d.key!==key)d={key:key,best:0,done:false};return d}
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())),day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=t.getUTCFullYear(),start=new Date(Date.UTC(y,0,1));return{year:y,week:Math.ceil(((t-start)/864e5+1)/7)}}
+function weekStart(){const n=new Date(),day=(n.getDay()+6)%7;return new Date(n.getFullYear(),n.getMonth(),n.getDate()-day)}
+function weekState(){const w=isoWeek(new Date()),key=w.year+'-W'+pad2(w.week);let s=readStore('borfu-week');if(!s||s.key!==key)s={key:key,best:0};return s}
+function seasonLabel(){return 'Season '+isoWeek(new Date()).week}
+function weekRange(){const a=weekStart(),b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6),f=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});return f(a)+' – '+f(b)}
+function recordRun(n){
+  if(S.daily){const d=dailyState();if(n>d.best)d.best=n;if(n>=S.target)d.done=true;writeStore('borfu-daily',d)}
+  const w=weekState();if(n>w.best){w.best=n;writeStore('borfu-week',w)}
+}
+function dailyBlock(){
+  const d=dailyState(),t=dailyTarget(),done=d.done||d.best>=t;
+  return '<div class="daily'+(done?' done':'')+'"><div class="daily-txt"><b>Daily challenge</b><span>'+
+    (done?'Complete · best '+d.best:'Reach '+t+' passes · best today '+d.best)+'</span></div>'+B('daily',done?'Replay':'Play','primary small')+'</div>';
+}
+function challengeLine(){
+  if(S.daily){const d=dailyState(),ok=S.streak>=S.target;
+    return '<p class="hint'+(ok?' daily-done':'')+'">'+(ok?'Daily challenge complete! Best today '+d.best+'.':'Daily challenge: '+S.streak+' of '+S.target+' passes. Best today '+d.best+'.')+'</p>'}
+  return S.target?'<p class="hint">'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'';
+}
 function shareUrl(){return location.origin+location.pathname.replace(/index\.html$/,'')+'?beat='+S.streak}
 let cardCache=null,cardKey='';
 function cardData(){
@@ -155,7 +181,7 @@ function saveCard(){
   }catch(e){toast('Could not save the card')}
 }
 async function shareCard(){
-  const text='I got a streak of '+S.streak+' on Borfu. Can you beat me?',url=shareUrl();
+  const text=(S.daily?'I got '+S.streak+' passes on today\'s Borfu daily challenge.':'I got a streak of '+S.streak+' on Borfu.')+' Can you beat me?',url=shareUrl();
   let blob=null;
   try{blob=await cardBlob()}catch(e){}
   if(blob&&navigator.share&&navigator.canShare&&window.File){
@@ -200,6 +226,7 @@ function tutRender(){
 }
 function startTut(){
   TUT.on=true;TUT.phase='demo';TUT.auto=.5;TUT.pending=-1;TUT.pendingT=0;TUT.passes=0;
+  S.daily=false;S.target=S.beat;
   S.mode='one';reset();show('play');
   $('hud').hidden=true;$('tut').hidden=false;tutTap(-1,false);tutRender();
 }
@@ -210,9 +237,11 @@ function endTut(play){
   if(play){S.mode='one';reset();show('play')}else show('menu');
 }
 function startSolo(){
+  S.daily=false;S.target=S.beat;
   if(!tutSeen&&!S.best){startTut();return}
   S.mode='one';reset();show('play');
 }
+function startDaily(){S.mode='one';S.daily=true;S.target=dailyTarget();reset();show('play')}
 function tutUpdate(dt){
   if(S.flight){
     const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;
@@ -277,16 +306,19 @@ function show(state){
   $('pad').className=$('stick').className=S.mode==='two'?'left':S.side;
   lvlText();
   if(state==='menu'){
-    const acts=[];
+    const acts=[],wk=weekState();
     if(S.room&&sbOn())acts.push(B('joinlink','Join room','primary'));
     acts.push(B('play','Play solo','primary'),B('two','2 players'));
     if(sbOn())acts.push(B('online','Play online'),B('board','Scoreboard'));
     acts.push(B('how','How to play'),B('settings','Settings','ghost'));
     if(canInstall())acts.push(B('install','Install app','ghost install-act'));
+    acts.push(B('daily','Daily challenge','ghost daily-act'));
     ov.innerHTML=card('Borfu',
       (S.room&&sbOn()?'<p class="pill">Friend invite · room '+esc(S.room)+'</p>':'')+
-      (S.target?'<p class="pill">Challenge: beat a streak of '+S.target+'</p>':'')+
+      (S.beat?'<p class="pill">Challenge: beat a streak of '+S.beat+'</p>':'')+
       '<p>Keep the ball away from the defender. Every clean pass adds to your streak.</p>'+
+      '<p class="seasonline">'+seasonLabel()+' · '+weekRange()+(wk.best?' · your best '+wk.best:'')+'</p>'+
+      dailyBlock()+
       installBlock(),acts.join(''),'Street passing game',true)}
   else if(state==='setup')ov.innerHTML=card('2 players','<p>One phone, two thumbs. Choose how many rounds each player passes.</p>',[B('r1','One round each','primary'),B('r3','Three rounds each'),B('back','Back','ghost')].join(''),'Local match');
   else if(state==='ready'){const p=S.round%2;ov.innerHTML=card('Round '+(S.round+1)+' of '+2*S.rounds,'<p><b>Player '+(p+1)+'</b> passes with the arrows.</p><p><b>Player '+(2-p)+'</b> defends by dragging in the red zone.</p>',[B('go','Start','primary'),B('menu','Quit to menu','ghost')].join(''),'Get ready')}
@@ -294,12 +326,13 @@ function show(state){
   else if(state==='final'){const a=S.tot[0],b=S.tot[1];ov.innerHTML=card(a===b?'Draw':'Player '+(a>b?1:2)+' wins','<p>Player 1: <b>'+a+'</b> · Player 2: <b>'+b+'</b></p>',[B('again','Play again','primary'),B('menu','Menu','ghost')].join(''),'Match complete')}
   else if(state==='board'){
     const rows=S.board,seg='<div class="seg">'+B('rweek','This week',S.range==='week'?'on':'')+B('rall','All time',S.range==='all'?'on':'')+'</div>';
+    const head=S.range==='week'?'<p class="hint">'+weekRange()+' · resets Monday</p>':'';
     let body;
     if(rows===null)body='<div class="spin"></div><p class="hint">Loading scores...</p>';
     else if(rows==='err')body='<p>Could not load the scoreboard.</p><p class="hint">Check your connection and try again.</p>';
     else if(!rows.length)body='<p>No scores yet. Be the first!</p>';
     else body='<div class="lb">'+rows.map((x,i)=>'<div><span class="rank">'+(i+1)+'.</span><span class="who">'+esc(x.nickname)+'</span><b>'+x.streak+'</b></div>').join('')+'</div>';
-    ov.innerHTML=card('Scoreboard',seg+body,B('back','Back','ghost'),'Community')}
+    ov.innerHTML=card('Scoreboard',head+seg+body,B('back','Back','ghost'),S.range==='week'?seasonLabel():'All time')}
   else if(state==='how')ov.innerHTML=card('How to play',
     '<div class="court"><span class="seat s0"></span><span class="seat s1"></span><span class="seat s2"></span><span class="seat s3"></span><span class="def"></span><span class="ball"></span></div>'+
     '<ol class="steps"><li>Pass the ball to any corner. Tap a teammate, swipe toward one, or press an arrow key.</li><li>The defender in the middle chases the ball and gets faster every 3 passes.</li><li>Keep passing to grow your streak. A touch means you are out.</li><li>With a friend? Choose 2 players: one passes, one defends in the red zone.</li></ol>',
@@ -318,7 +351,7 @@ function show(state){
   else if(state==='pause')ov.innerHTML=card('Paused','<p>Take a breath. The defender will wait.</p>',[B('resume','Resume','primary'),B('restart','Restart'),B('settings','Settings'),B('menu','Quit to menu','ghost')].join(''),'Game paused');
   else if(state==='over')ov.innerHTML=card('A touch am!',
     '<span class="flavor">Padi you don out</span><p>Streak <b>'+S.streak+'</b> · Best <b>'+S.best+'</b></p>'+
-    (S.target?'<p class="hint">'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+boardLine(),
+    challengeLine()+boardLine(),
     [B('restart','Retry','primary'),B('share','Share streak'),(sbOn()?B('board','Scoreboard'):''),B('menu','Menu','ghost')].join(''),'Round over');
   else if(state==='sharecard'){const img=cardData().url;cardBlob();ov.innerHTML=card('Share your streak',
     '<div class="sharecard"><img id="cardimg" src="'+img+'" alt="Borfu result card with a streak of '+S.streak+'"></div>'+
@@ -344,6 +377,7 @@ function over(){
   if(S.mode==='net'){netOver();return}
   if(S.mode==='two'){const p=S.round%2;S.tot[p]+=S.streak;S.lastStreak=S.streak;S.round++;tone(180,.5,'sawtooth',.12,60);buzz(120);say('touch');setTimeout(()=>say('over'),1000);S.joy=null;show(S.round>=2*S.rounds?'final':'between');return}
   if(S.streak>S.best){S.best=S.streak;try{localStorage.setItem('borfu-best',S.best)}catch(e){}}
+  recordRun(S.streak);
   tone(180,.5,'sawtooth',.12,60);buzz(120);say('touch');setTimeout(()=>say('over'),1000);
   show('over');
   submit();
@@ -352,6 +386,7 @@ $('ov').onclick=e=>{
   const btn=e.target.closest('button'),id=btn?btn.id:'';
   if(netClick(id))return;
   if(id==='play'){startSolo()}
+  else if(id==='daily'){startDaily()}
   else if(id==='tutgo')startTut();
   else if(id==='install'){doInstall();return}
   else if(id==='restart'){reset();show('play')}

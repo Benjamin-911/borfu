@@ -37,13 +37,17 @@ button.small{min-height:44px;padding:0 14px;font-size:13px}
 .card .pill{display:inline-block;margin:4px 0;padding:7px 14px;border:1px solid rgba(224,122,67,.4);border-radius:999px;background:rgba(224,122,67,.12);color:#ffc09a;font-size:12px;font-weight:650}
 .card .hint{font-size:12px;color:var(--muted)}
 .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}
-.install{display:flex;align-items:center;gap:12px;margin:14px 0 2px;padding:10px 12px;border:1px solid rgba(255,200,87,.28);border-radius:var(--r-md);background:rgba(255,200,87,.07);text-align:left}
-.install-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.install-txt b{font-size:14px}
-.install-txt span{color:var(--muted);font-size:12px;line-height:1.35}
-.install button{flex:none;min-height:44px}
-.install-act{display:none}
-@media (max-height:520px){.install{display:none}.install-act{display:inline-block}}
+.install,.daily{display:flex;align-items:center;gap:12px;margin:14px 0 2px;padding:10px 12px;border:1px solid rgba(255,200,87,.28);border-radius:var(--r-md);background:rgba(255,200,87,.07);text-align:left}
+.install-txt,.daily-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.install-txt b,.daily-txt b{font-size:14px}
+.install-txt span,.daily-txt span{color:var(--muted);font-size:12px;line-height:1.35}
+.install button,.daily button{flex:none;min-height:44px}
+.daily{border-color:rgba(224,122,67,.4);background:rgba(224,122,67,.09)}
+.daily.done{border-color:rgba(255,200,87,.42);background:rgba(255,200,87,.1)}
+.daily-done{color:var(--accent)!important;font-weight:700}
+.seasonline{margin:2px auto 0!important;font-size:11px!important;letter-spacing:.02em;color:var(--muted)}
+.install-act,.daily-act{display:none}
+@media (max-height:520px){.install,.daily{display:none}.install-act,.daily-act{display:inline-block}}
 .sharecard{width:min(320px,72vw,52vh);margin:12px auto 4px;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#0b0e12;box-shadow:0 18px 50px rgba(0,0,0,.45)}
 .sharecard img{display:block;width:100%;height:auto}
 @media (max-height:520px){.sharecard{width:min(320px,72vw,44vh);margin:8px auto 2px}.sharehint{display:none}}
