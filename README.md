@@ -13,6 +13,7 @@ A lightweight, installable passing game. Keep the ball away from the defender in
 - `app.js` — game loop, UI screens, input, Supabase/scoreboard, online rooms
 - `audio.js` — embedded voice clips exposed as `window.BORFU_VOICE`
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png` — PWA install assets
+- `og.png` — 1200×630 link preview image for WhatsApp, Facebook, and X
 - `sw.js` — offline shell cache
 - `_headers` — CSP and caching headers for static hosts
 
