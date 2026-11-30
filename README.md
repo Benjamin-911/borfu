@@ -52,6 +52,10 @@ It can be skipped at any point, and replayed from **How to play → Tutorial**. 
 
 The menu shows an install card when the browser offers `beforeinstallprompt`, or when the device is iOS and the app is not already running standalone. Tapping it opens the native install prompt; iOS gets **Add to Home Screen** instructions instead. The card is hidden in standalone mode and after `appinstalled`. On short landscape screens it collapses to an **Install app** button so the menu still fits.
 
+## Share card
+
+After a solo run, **Share streak** opens a preview of a generated 1080×1080 result card. The card is drawn on a canvas with the streak, best, nickname, and a challenge link. **Share** sends the JPEG through the Web Share API when the browser supports files; otherwise it saves the image. **Save image** downloads it directly. The card is cached per run so it is only drawn once.
+
 ## Supabase
 
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:

@@ -44,6 +44,9 @@ button.small{min-height:44px;padding:0 14px;font-size:13px}
 .install button{flex:none;min-height:44px}
 .install-act{display:none}
 @media (max-height:520px){.install{display:none}.install-act{display:inline-block}}
+.sharecard{width:min(320px,72vw,52vh);margin:12px auto 4px;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#0b0e12;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.sharecard img{display:block;width:100%;height:auto}
+@media (max-height:520px){.sharecard{width:min(320px,72vw,44vh);margin:8px auto 2px}.sharehint{display:none}}
 .seg{display:inline-flex;gap:6px;margin:6px 0 10px;padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(10,13,17,.4)}
 .seg button{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:transparent;box-shadow:none;font-size:13px}
 .seg button.on{background:var(--accent);color:#241a06}

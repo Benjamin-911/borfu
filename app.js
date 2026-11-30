@@ -102,7 +102,74 @@ const PENT=[0,2,4,7,9];
 const note=n=>220*Math.pow(2,(PENT[n%5]+12*(Math.floor(n/5)%3))/12);
 document.addEventListener('pointerdown',unlock);
 function lvlText(){if(S.mode==='net'&&N){$('bs').textContent=N.names[N.round%2]+' passes · Round '+Math.min(N.round+1,2*N.rounds)+' of '+2*N.rounds;return}if(S.mode==='two'){$('bs').textContent='Player '+(S.round%2+1)+' passes · Round '+Math.min(S.round+1,2*S.rounds)+' of '+2*S.rounds;return}$('bs').textContent='Level '+(Math.floor(S.streak/3)+1)+(S.best?' · Best '+S.best:'')}
-function share(){const url=location.origin+location.pathname.replace(/index\.html$/,'')+'?beat='+S.streak,t='I got a streak of '+S.streak+' on Borfu. Can you beat me?';try{if(navigator.share){navigator.share({title:'Borfu',text:t,url:url}).catch(()=>{});return}}catch(e){}window.open('https://wa.me/?text='+encodeURIComponent(t+' '+url),'_blank')}
+function shareUrl(){return location.origin+location.pathname.replace(/index\.html$/,'')+'?beat='+S.streak}
+let cardCache=null,cardKey='';
+function cardData(){
+  const key=S.streak+'|'+S.best+'|'+S.name;
+  if(cardCache&&cardKey===key)return cardCache;
+  const w=1080,h=1080,c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d'),F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  const g=x.createRadialGradient(w*.5,h*.12,0,w*.5,h*.55,w*.85);
+  g.addColorStop(0,'#2c353f');g.addColorStop(.55,'#151a20');g.addColorStop(1,'#0a0d11');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(246,241,231,.045)';x.lineWidth=2;
+  for(let i=60;i<w;i+=60){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
+  const ccx=w/2,ccy=736,cr=176;
+  x.beginPath();x.arc(ccx,ccy,cr,0,Math.PI*2);x.fillStyle='rgba(246,241,231,.05)';x.fill();
+  x.setLineDash([16,14]);x.lineWidth=4;x.strokeStyle='rgba(246,241,231,.5)';x.stroke();x.setLineDash([]);
+  [[0,-1],[1,0],[0,1],[-1,0]].forEach(([u,v],i)=>{
+    const px=ccx+u*cr,py=ccy+v*cr;
+    x.beginPath();x.arc(px,py,34,0,Math.PI*2);x.fillStyle='#f6f1e7';x.fill();x.lineWidth=6;x.strokeStyle='#0f1216';x.stroke();
+    if(i===2){x.beginPath();x.arc(px,py,43,0,Math.PI*2);x.lineWidth=4;x.strokeStyle='#ffc857';x.stroke()}
+  });
+  x.beginPath();x.arc(ccx,ccy,52,0,Math.PI*2);x.fillStyle='#ef5b4c';x.fill();x.lineWidth=6;x.strokeStyle='#0f1216';x.stroke();
+  x.beginPath();x.arc(ccx+74,ccy-66,20,0,Math.PI*2);x.fillStyle='#ffc857';x.fill();x.lineWidth=4;x.strokeStyle='#0f1216';x.stroke();
+  x.textAlign='center';
+  if('letterSpacing' in x)x.letterSpacing='9px';
+  x.fillStyle='#ffc857';x.font='800 30px '+F;x.fillText('BORFU',w/2,96);
+  if('letterSpacing' in x)x.letterSpacing='0px';
+  x.shadowColor='rgba(255,200,87,.28)';x.shadowBlur=60;
+  x.fillStyle='#f6f1e7';x.font='800 300px '+F;x.fillText(String(S.streak),w/2,400);
+  x.shadowBlur=0;
+  x.fillStyle='#ffc857';x.font='800 38px '+F;x.fillText('PASS STREAK',w/2,462);
+  if(S.name){x.fillStyle='#aab4c0';x.font='600 34px '+F;x.fillText(S.name,w/2,508)}
+  x.fillStyle='#f6f1e7';x.font='800 44px '+F;x.fillText('Can you beat me?',w/2,1006);
+  x.fillStyle='#aab4c0';x.font='600 26px '+F;
+  x.fillText((S.best?'Best '+S.best+' · ':'')+(location.host||'borfu.netlify.app'),w/2,1046);
+  cardCache={url:c.toDataURL('image/jpeg',.92),canvas:c};cardKey=key;
+  return cardCache;
+}
+let cardBlobCache=null,cardBlobKey='';
+function cardBlob(){
+  if(cardBlobCache&&cardBlobKey===cardKey)return cardBlobCache;
+  cardBlobKey=cardKey;
+  cardBlobCache=new Promise(res=>{try{cardData().canvas.toBlob(b=>res(b),'image/jpeg',.92)}catch(e){res(null)}});
+  return cardBlobCache;
+}
+function saveCard(){
+  try{
+    const a=document.createElement('a');
+    a.href=cardData().url;a.download='borfu-streak-'+S.streak+'.jpg';
+    document.body.appendChild(a);a.click();a.remove();
+    toast('Card saved');
+  }catch(e){toast('Could not save the card')}
+}
+async function shareCard(){
+  const text='I got a streak of '+S.streak+' on Borfu. Can you beat me?',url=shareUrl();
+  let blob=null;
+  try{blob=await cardBlob()}catch(e){}
+  if(blob&&navigator.share&&navigator.canShare&&window.File){
+    try{
+      const file=new File([blob],'borfu-streak-'+S.streak+'.jpg',{type:'image/jpeg'});
+      if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Borfu',text:text,url:url});return}
+    }catch(e){if(e&&e.name==='AbortError')return}
+  }
+  if(navigator.share){
+    try{await navigator.share({title:'Borfu',text:text,url:url});return}
+    catch(e){if(e&&e.name==='AbortError')return}
+  }
+  saveCard();
+}
 function boardLine(){
   if(!sbOn())return '';
   if(!S.name)return '<div class="nickrow"><input id="nick" maxlength="16" placeholder="Nickname" autocomplete="off"><button id="savenick" class="primary">Save</button></div><p class="hint">Pick a nickname to post your score.</p>';
@@ -253,6 +320,10 @@ function show(state){
     '<span class="flavor">Padi you don out</span><p>Streak <b>'+S.streak+'</b> · Best <b>'+S.best+'</b></p>'+
     (S.target?'<p class="hint">'+(S.streak>S.target?'You beat the challenge of '+S.target+'!':'Challenge: '+S.target+' to beat.')+'</p>':'')+boardLine(),
     [B('restart','Retry','primary'),B('share','Share streak'),(sbOn()?B('board','Scoreboard'):''),B('menu','Menu','ghost')].join(''),'Round over');
+  else if(state==='sharecard'){const img=cardData().url;cardBlob();ov.innerHTML=card('Share your streak',
+    '<div class="sharecard"><img id="cardimg" src="'+img+'" alt="Borfu result card with a streak of '+S.streak+'"></div>'+
+    '<p class="hint sharehint">Send the card to a friend, or save it and post it anywhere.</p>',
+    [B('shareimg','Share','primary'),B('savecard','Save image'),B('cardback','Back','ghost')].join(''),'Result card')}
   else if(state==='msg')ov.innerHTML=card('Online','<p>'+esc(S.msg)+'</p>',(S.lastNet?B('nretry','Try again','primary'):'')+B('nleave','Back',S.lastNet?'ghost':'primary'),'Connection');
   else if(state==='online')ov.innerHTML=card('Play online','<p>Play with a friend on another phone. One of you creates a room and shares the code.</p>',[B('create','Create a room','primary'),B('joinroom','Join a room'),B('back','Back','ghost')].join(''),'Two phones');
   else if(state==='joinin')ov.innerHTML=card('Join a room','<p>Enter the 5-character code from your friend.</p><input id="code" maxlength="5" placeholder="Room code" autocomplete="off" autocapitalize="characters">',[B('joingo','Join','primary'),B('nback','Back','ghost')].join(''),'Room code');
@@ -292,7 +363,10 @@ $('ov').onclick=e=>{
   else if(id==='resume')show('play');
   else if(id==='how')show('how');
   else if(id==='settings'){S.settingsFrom=S.state;show('settings')}
-  else if(id==='share')share();
+  else if(id==='share')show('sharecard');
+  else if(id==='shareimg')shareCard();
+  else if(id==='savecard')saveCard();
+  else if(id==='cardback')show('over');
   else if(id==='back')show(S.state==='settings'?(S.settingsFrom||'menu'):'menu');
   else if(id==='board'){S.board=null;show('board');loadBoard()}
   else if(id==='rweek'||id==='rall'){S.range=id==='rweek'?'week':'all';S.board=null;show('board');loadBoard()}
