@@ -17,7 +17,7 @@ test('menu is a labelled dialog and receives focus', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => document.activeElement.className)).toBe('card');
 
   await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('daily');
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('cupinfo');
 });
 
 test('Escape closes sub-screens back to the menu', async ({ page }) => {

@@ -36,7 +36,7 @@ The live site is deployed on Netlify, which applies `_headers` automatically. Ne
 - **Two players:** player 1 passes; player 2 drags inside the red defender zone on the right.
 - **Settings:** sound, control style (arrow pad or joystick), and control side.
 
-PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` opens the scoreboard.
+PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` opens the scoreboard, `?rules=1` opens the weekly cup rules.
 
 ## Tutorial
 
@@ -67,6 +67,43 @@ Weeks are ISO weeks. The scoreboard's **This week** view filters from Monday 00:
 Screens are rendered as a labelled modal dialog, and focus moves to the card heading when a screen opens. `Escape` closes sub-screens back to the menu. The canvas, nickname, and room-code inputs have accessible names, the streak is a polite live region, and reduced-motion preferences are respected.
 
 The canvas only redraws while a game is running or after a state change or resize, so menus, pause screens, and results do not keep rendering frames.
+
+## Weekly cup
+
+The scoreboard's **This week** tab is the weekly cup. The highest streak from Monday 00:00 (Freetown time) wins a **7-day internet bundle** — Orange Kolat, or the Africell/QCell equivalent — activated on the winner's phone number.
+
+- Entry is optional and free. After a run, **Enter** opens the cup form for a nickname and phone number. One entry per phone number per week; the best streak counts.
+- Phone numbers are stored in a locked-down table and are never shown on the board. Only nickname and streak are public.
+- Ties go to whoever reached the score first, and the server decides the week, not the device clock.
+- The full terms live behind **Weekly cup → Rules** on the menu.
+
+### Apply the cup migration
+
+`supabase/migrations/20261201000000_weekly_cup.sql` adds:
+
+- `cup_entries` (private, holds phone numbers) and `cup_attempts` (per-phone rate limiting)
+- `submit_cup_score()` — normalizes Sierra Leone numbers to `232XXXXXXXX`, validates the run, rate-limits per phone, and keeps the week's best streak
+- `cup_leaderboard()` — the public top 20 with the tie-break
+- `cup_last_winner()` — last paid winner, for the scoreboard banner
+- `cup_winner()` — admin-only top 5 with phone numbers; not callable with the public key
+
+Apply it in the Supabase dashboard (SQL editor) or with `supabase db push`.
+
+### Monday payout
+
+Pick the candidates with `cup_winner()`:
+
+```sql
+select * from cup_winner('2026-W49');
+```
+
+Contact the top entry on the number they entered, activate the bundle (or send equivalent airtime if their number already has one), then mark it paid:
+
+```sql
+update cup_entries set verified = true, paid = true where id = <id>;
+```
+
+The "last week" line on the scoreboard updates automatically. The client keeps the last nickname and number in `localStorage` (`borfu-name`, `borfu-phone`) to prefill the form.
 
 ## Supabase
 

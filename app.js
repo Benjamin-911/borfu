@@ -2,13 +2,14 @@
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy,dirty=true;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true,phone:'',cupOk:false,cupBest:0,cupDone:false,cupStatus:0,cupSending:false,cupAgree:false,cupFrom:'',rulesFrom:'',lastWinner:null};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.beat=S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
-let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board'}catch(e){}
+let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board';else if(q.get('rules')==='1')boot='rules'}catch(e){}
 const J2=1.5;
 let N=null,CLI=null,CH=null;
-try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=cleanName(localStorage.getItem('borfu-name'))}catch(e){}
+try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=String(localStorage.getItem('borfu-name')||'').slice(0,16)}catch(e){}
+try{S.phone=String(localStorage.getItem('borfu-phone')||'').slice(0,16)}catch(e){}
 const TUT={on:false,phase:'demo',auto:0,pending:-1,pendingT:0,passes:0};
 let tutSeen=false;try{tutSeen=localStorage.getItem('borfu-tutorial')==='1'}catch(e){}
 const TUT_CAP={
@@ -76,6 +77,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function sbFetch(path,opt){const h={apikey:SB.key,'Content-Type':'application/json'};if(SB.key.indexOf('eyJ')===0)h.Authorization='Bearer '+SB.key;return fetch(SB.url+'/rest/v1/'+path,Object.assign({headers:h},opt))}
 let NAMERE;try{NAMERE=new RegExp('[^\\p{L}\\p{N} _.-]','gu')}catch(e){NAMERE=/[^A-Za-z0-9 _.-]/g}
 function cleanName(v){return String(v||'').replace(NAMERE,'').replace(/\s+/g,' ').trim().slice(0,16)}
+S.name=cleanName(S.name);
 async function submit(){
   if(!sbOn()||!S.name||S.streak<1||S.subDone)return;
   S.subDone=true;S.subStatus=0;
@@ -83,12 +85,70 @@ async function submit(){
   if(S.streak>999||ms<0||ms>86400000||ms<S.streak*250){S.subOk=false;S.subStatus=422;if(S.state==='over')show('over');return}
   try{const r=await sbFetch('rpc/submit_score',{method:'POST',body:JSON.stringify({p_nickname:S.name,p_streak:S.streak,p_ms:ms})});S.subOk=r.ok;S.subStatus=r.status}catch(e){S.subOk=false;S.subStatus=0}
   if(S.state==='over')show('over')}
+const CUP_PRIZE='a 7-day internet bundle';
+function normPhone(v){
+  const d=String(v||'').replace(/[^0-9]/g,'');
+  if(d.length===11&&d.indexOf('232')===0)return d;
+  if(d.length===9&&d.charAt(0)==='0')return '232'+d.slice(1);
+  if(d.length===8)return '232'+d;
+  return '';
+}
+async function submitCup(){
+  if(!sbOn()||S.cupSending)return;
+  const nickEl=$('cupnick'),phoneEl=$('cupphone'),agreeEl=$('cupagree');
+  const nick=cleanName(nickEl?nickEl.value:S.name);
+  const phone=normPhone(phoneEl?phoneEl.value:S.phone);
+  const agree=agreeEl?agreeEl.checked:S.cupAgree;
+  S.cupAgree=!!agree;
+  if(!nick){toast('Pick a nickname');return}
+  if(!agree){toast('Accept the rules first');return}
+  if(!phone){toast('Enter a valid phone number');return}
+  if(!S.streak||S.streak<1){toast('Play a run first');return}
+  S.name=nick;S.phone=phone;S.cupDone=true;S.cupStatus=0;S.cupSending=true;
+  try{localStorage.setItem('borfu-name',nick);localStorage.setItem('borfu-phone',phone)}catch(e){}
+  try{
+    const r=await sbFetch('rpc/submit_cup_score',{method:'POST',body:JSON.stringify({p_nickname:nick,p_phone:phone,p_streak:S.streak,p_ms:Math.round(S.ms)})});
+    S.cupStatus=r.status;
+    if(r.ok){
+      let j=null;try{j=await r.json()}catch(e){}
+      S.cupOk=true;S.cupBest=j&&j.best?j.best:S.streak;
+      toast('You are in the cup');
+      S.range='week';S.board=null;show('board');loadBoard();
+      return;
+    }
+  }catch(e){S.cupStatus=0}
+  finally{S.cupSending=false}
+  show('cup');
+}
+function cupMsg(){
+  if(S.cupStatus===429)return '<p class="hint err">Too many entries. Try again in a few minutes.</p>';
+  if(S.cupStatus===422)return '<p class="hint err">Check the nickname and phone number, then try again.</p>';
+  if(S.cupDone&&S.cupStatus===0&&!S.cupOk)return '<p class="hint err">Could not enter. Check your connection and try again.</p>';
+  return '';
+}
 async function loadBoard(){
   S.board=null;
-  try{let q='scores?select=nickname,streak&order=streak.desc,created_at.asc&limit=100';if(S.range==='week')q+='&created_at=gte.'+encodeURIComponent(weekStart().toISOString());
-    const r=await sbFetch(q);if(!r.ok)throw 0;const rows=await r.json(),seen={},out=[];
-    for(const x of rows){const k=String(x.nickname).toLowerCase();if(!seen[k]){seen[k]=1;out.push(x)}if(out.length>=20)break}
-    S.board=out}catch(e){S.board='err'}
+  try{
+    if(S.range==='week'){
+      const r=await sbFetch('rpc/cup_leaderboard',{method:'POST',body:'{}'});
+      if(!r.ok)throw 0;
+      const rows=await r.json();if(!Array.isArray(rows))throw 0;
+      const seen={},out=[];
+      for(const x of rows){const k=String(x.nickname).toLowerCase();if(!seen[k]){seen[k]=1;out.push(x)}if(out.length>=20)break}
+      S.board=out;
+      try{
+        const w=await sbFetch('rpc/cup_last_winner',{method:'POST',body:'{}'});
+        if(w.ok){const wr=await w.json();S.lastWinner=Array.isArray(wr)&&wr[0]?wr[0]:null}
+      }catch(e){S.lastWinner=null}
+    }else{
+      const r=await sbFetch('scores?select=nickname,streak&order=streak.desc,created_at.asc&limit=100');
+      if(!r.ok)throw 0;
+      const rows=await r.json();if(!Array.isArray(rows))throw 0;
+      const seen={},out=[];
+      for(const x of rows){const k=String(x.nickname).toLowerCase();if(!seen[k]){seen[k]=1;out.push(x)}if(out.length>=20)break}
+      S.board=out;
+    }
+  }catch(e){S.board='err'}
   if(S.state==='board')show('board')}
 const VOICE=window.BORFU_VOICE||{};
 let AC=null;
@@ -122,6 +182,14 @@ function dailyBlock(){
   const d=dailyState(),t=dailyTarget(),done=d.done||d.best>=t;
   return '<div class="daily'+(done?' done':'')+'"><div class="daily-txt"><b>Daily challenge</b><span>'+
     (done?'Complete · best '+d.best:'Reach '+t+' passes · best today '+d.best)+'</span></div>'+B('daily',done?'Replay':'Play','primary small')+'</div>';
+}
+function cupBanner(){
+  return '<div class="cup"><div class="cup-txt"><b>Weekly cup</b><span>Top the board by Sunday and win '+CUP_PRIZE+'</span></div>'+B('cupinfo','Rules','ghost small')+'</div>';
+}
+function cupBlock(){
+  if(!sbOn())return '';
+  const txt=S.cupOk?'You are in this week\'s cup'+(S.cupBest?' · best '+S.cupBest:''):'Top the board by Sunday and win '+CUP_PRIZE;
+  return '<div class="cup'+(S.cupOk?' done':'')+'"><div class="cup-txt"><b>Weekly cup</b><span>'+txt+'</span></div>'+B('cup',S.cupOk?'Update':'Enter','primary small')+'</div>';
 }
 function challengeLine(){
   if(S.daily){const d=dailyState(),ok=S.streak>=S.target;
@@ -318,6 +386,7 @@ function show(state){
       (S.beat?'<p class="pill">Challenge: beat a streak of '+S.beat+'</p>':'')+
       '<p>Keep the ball away from the defender. Every clean pass adds to your streak.</p>'+
       '<p class="seasonline">'+seasonLabel()+' · '+weekRange()+(wk.best?' · your best '+wk.best:'')+'</p>'+
+      cupBanner()+
       dailyBlock()+
       installBlock(),acts.join(''),'Street passing game',true)}
   else if(state==='setup')ov.innerHTML=card('2 players','<p>One phone, two thumbs. Choose how many rounds each player passes.</p>',[B('r1','One round each','primary'),B('r3','Three rounds each'),B('back','Back','ghost')].join(''),'Local match');
@@ -326,11 +395,15 @@ function show(state){
   else if(state==='final'){const a=S.tot[0],b=S.tot[1];ov.innerHTML=card(a===b?'Draw':'Player '+(a>b?1:2)+' wins','<p>Player 1: <b>'+a+'</b> · Player 2: <b>'+b+'</b></p>',[B('again','Play again','primary'),B('menu','Menu','ghost')].join(''),'Match complete')}
   else if(state==='board'){
     const rows=S.board,seg='<div class="seg">'+B('rweek','This week',S.range==='week'?'on':'')+B('rall','All time',S.range==='all'?'on':'')+'</div>';
-    const head=S.range==='week'?'<p class="hint">'+weekRange()+' · resets Monday</p>':'';
+    const head=S.range==='week'
+      ?'<div class="cup"><div class="cup-txt"><b>Weekly cup</b><span>Top this week and win '+CUP_PRIZE+'</span></div>'+
+        (S.lastWinner?'<span class="cup-win">Last week<br>'+esc(S.lastWinner.nickname)+' · '+S.lastWinner.streak+'</span>':'')+'</div>'+
+        '<p class="hint">'+weekRange()+' · resets Monday</p>'
+      :'';
     let body;
     if(rows===null)body='<div class="spin"></div><p class="hint">Loading scores...</p>';
     else if(rows==='err')body='<p>Could not load the scoreboard.</p><p class="hint">Check your connection and try again.</p>';
-    else if(!rows.length)body='<p>No scores yet. Be the first!</p>';
+    else if(!rows.length)body='<p>No scores yet. Be the first!</p>'+(S.range==='week'?'<p class="hint">Enter the cup after a run to appear here.</p>':'');
     else body='<div class="lb">'+rows.map((x,i)=>'<div><span class="rank">'+(i+1)+'.</span><span class="who">'+esc(x.nickname)+'</span><b>'+x.streak+'</b></div>').join('')+'</div>';
     ov.innerHTML=card('Scoreboard',head+seg+body,B('back','Back','ghost'),S.range==='week'?seasonLabel():'All time')}
   else if(state==='how')ov.innerHTML=card('How to play',
@@ -351,8 +424,38 @@ function show(state){
   else if(state==='pause')ov.innerHTML=card('Paused','<p>Take a breath. The defender will wait.</p>',[B('resume','Resume','primary'),B('restart','Restart'),B('settings','Settings'),B('menu','Quit to menu','ghost')].join(''),'Game paused');
   else if(state==='over')ov.innerHTML=card('A touch am!',
     '<span class="flavor">Padi you don out</span><p>Streak <b>'+S.streak+'</b> · Best <b>'+S.best+'</b></p>'+
-    challengeLine()+boardLine(),
+    challengeLine()+boardLine()+cupBlock(),
     [B('restart','Retry','primary'),B('share','Share streak'),(sbOn()?B('board','Scoreboard'):''),B('menu','Menu','ghost')].join(''),'Round over');
+  else if(state==='cup'){
+    ov.innerHTML=card('Enter the weekly cup',
+      '<p>Top the weekly board by Sunday and win '+CUP_PRIZE+' on your network.</p>'+
+      '<div class="cupform">'+
+        '<input id="cupnick" maxlength="16" placeholder="Nickname" aria-label="Nickname" autocomplete="off" value="'+esc(S.name)+'">'+
+        '<input id="cupphone" type="tel" inputmode="tel" maxlength="16" placeholder="Phone number" aria-label="Phone number" autocomplete="tel" value="'+esc(S.phone)+'">'+
+        '<label class="consent"><input id="cupagree" type="checkbox"'+(S.cupAgree?' checked':'')+'> I am 18+ and accept the rules</label>'+
+      '</div>'+cupMsg()+
+      '<p class="hint">Your number is only used to contact and pay the winner. It is never shown.</p>',
+      [B('cupsubmit','Enter','primary'),B('cuprules','Rules','ghost'),B('back','Back','ghost')].join(''),'Weekly cup');
+  }
+  else if(state==='rules'){
+    const rulesActs=S.streak>=1?[B('cup','Enter the cup','primary'),B('back','Back','ghost')]:[B('play','Play solo','primary'),B('back','Back','ghost')];
+    ov.innerHTML=card('Weekly cup rules',
+      '<ul class="rules">'+
+        '<li>Free to enter. No purchase necessary.</li>'+
+        '<li>Open to Sierra Leone residents aged 18+ (or with guardian consent).</li>'+
+        '<li>One entry per phone number per week. Play as often as you like; your best streak counts.</li>'+
+        '<li>The week runs Monday 00:00 to Sunday 23:59, Freetown time.</li>'+
+        '<li>Highest streak wins. Ties go to whoever reached the score first.</li>'+
+        '<li>Prize: '+CUP_PRIZE+' (Orange Kolat, or the Africell/QCell equivalent) on the number you entered, subject to the operator\'s fair-use terms. No cash alternative.</li>'+
+        '<li>If your number cannot take another bundle yet, we deliver at the next eligible time or send equivalent airtime.</li>'+
+        '<li>The winner is contacted within 48 hours and must reply within 7 days, or the prize passes to the next eligible player.</li>'+
+        '<li>Fake numbers, duplicate entries, or cheating mean disqualification.</li>'+
+        '<li>We may pause or change the cup with notice.</li>'+
+        '<li>Not affiliated with Orange, Africell, or QCell unless stated.</li>'+
+        '<li>Your number is only used to contact and pay the winner. It is never published.</li>'+
+      '</ul>',
+      rulesActs.join(''),'Weekly cup');
+  }
   else if(state==='sharecard'){const img=cardData().url;cardBlob();ov.innerHTML=card('Share your streak',
     '<div class="sharecard"><img id="cardimg" src="'+img+'" alt="Borfu result card with a streak of '+S.streak+'"></div>'+
     '<p class="hint sharehint">Send the card to a friend, or save it and post it anywhere.</p>',
@@ -404,7 +507,10 @@ $('ov').onclick=e=>{
   else if(id==='shareimg')shareCard();
   else if(id==='savecard')saveCard();
   else if(id==='cardback')show('over');
-  else if(id==='back')show(S.state==='settings'?(S.settingsFrom||'menu'):'menu');
+  else if(id==='back')show(S.state==='settings'?(S.settingsFrom||'menu'):S.state==='cup'?(S.cupFrom||'over'):S.state==='rules'?(S.rulesFrom||'menu'):'menu');
+  else if(id==='cup'){S.cupFrom=S.state;S.cupDone=false;S.cupStatus=0;show('cup')}
+  else if(id==='cupinfo'||id==='cuprules'){S.rulesFrom=S.state;show('rules')}
+  else if(id==='cupsubmit')submitCup();
   else if(id==='board'){S.board=null;show('board');loadBoard()}
   else if(id==='rweek'||id==='rall'){S.range=id==='rweek'?'week':'all';S.board=null;show('board');loadBoard()}
   else if(id==='savenick'){const v=cleanName($('nick').value);if(v){S.name=v;try{localStorage.setItem('borfu-name',v)}catch(e){}show('over');submit()}}
@@ -413,6 +519,9 @@ $('ov').onclick=e=>{
   else if(id==='side'){S.side=S.side==='left'?'right':'left';try{localStorage.setItem('borfu-side',S.side)}catch(e){}show(S.state==='settings'?'settings':'pause')}
   else if(id==='copy'&&N){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(N.code).then(()=>toast('Room code copied')).catch(()=>toast(N.code));return}}catch(e){}toast(N.code)}
   else if(id==='menu'){reset();show('menu')}};
+$('ov').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.target.id==='cupnick'||e.target.id==='cupphone')){e.preventDefault();submitCup()}
+});
 $('pb').onclick=()=>{say('oops');show('pause')};
 $('turngo').onclick=()=>{$('turn').hidden=true};
 const KEYS={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3,w:0,d:1,s:2,a:3};
@@ -427,6 +536,8 @@ addEventListener('keydown',e=>{
       if(S.state==='sharecard'){e.preventDefault();show('over')}
       else if(S.state==='settings'){e.preventDefault();show(S.settingsFrom||'menu')}
       else if(S.state==='joinin'){e.preventDefault();show('online')}
+      else if(S.state==='cup'){e.preventDefault();show(S.cupFrom||'over')}
+      else if(S.state==='rules'){e.preventDefault();show(S.rulesFrom||'menu')}
       else if(S.state==='how'||S.state==='board'||S.state==='setup'||S.state==='online'||S.state==='installhelp'){e.preventDefault();show('menu')}
     }
     return}
