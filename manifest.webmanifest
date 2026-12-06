@@ -1,6 +1,7 @@
 {
   "name": "Borfu",
   "short_name": "Borfu",
+  "id": "/",
   "description": "Keep the ball away from the defender. Every clean pass adds to your streak.",
   "lang": "en",
   "categories": ["games", "entertainment"],
@@ -18,6 +19,7 @@
   "shortcuts": [
     {"name": "Play solo", "short_name": "Play", "description": "Start a solo streak run", "url": "./?play=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
     {"name": "2 players", "short_name": "2 players", "description": "Play a local two-player match", "url": "./?two=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
-    {"name": "Scoreboard", "short_name": "Scores", "description": "View the weekly leaderboard", "url": "./?board=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+    {"name": "Scoreboard", "short_name": "Scores", "description": "View the weekly leaderboard", "url": "./?board=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Weekly cup rules", "short_name": "Rules", "description": "Read the weekly cup rules", "url": "./?rules=1", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
   ]
 }

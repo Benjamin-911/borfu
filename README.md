@@ -74,21 +74,28 @@ The canvas only redraws while a game is running or after a state change or resiz
 The scoreboard's **This week** tab is the weekly cup. The highest streak from Monday 00:00 (Freetown time) wins a **7-day internet bundle** — Orange Kolat, or the Africell/QCell equivalent — activated on the winner's phone number.
 
 - Entry is optional and free. After a run, **Enter** opens the cup form for a nickname and phone number. One entry per phone number per week; the best streak counts.
-- Phone numbers are stored in a locked-down table and are never shown on the board. Only nickname and streak are public.
+- Entries are **phone-linked, not phone-verified**. Ownership is confirmed by hand before payout; there is no SMS OTP.
+- Phone numbers are stored in a locked-down table and are never shown on the board. Only nickname, streak, and a short public tag (like `#a3f1`) are public.
 - Ties go to whoever reached the score first, and the server decides the week, not the device clock.
 - The full terms live behind **Weekly cup → Rules** on the menu.
 
-### Apply the cup migration
+### Apply the cup migrations
 
-`supabase/migrations/20261201000000_weekly_cup.sql` adds:
+Run both files in order:
 
-- `cup_entries` (private, holds phone numbers) and `cup_attempts` (per-phone rate limiting)
-- `submit_cup_score()` — normalizes Sierra Leone numbers to `232XXXXXXXX`, validates the run, rate-limits per phone, and keeps the week's best streak
-- `cup_leaderboard()` — the public top 20 with the tie-break
-- `cup_last_winner()` — last paid winner, for the scoreboard banner
-- `cup_winner()` — admin-only top 5 with phone numbers; not callable with the public key
+1. `supabase/migrations/20261201000000_weekly_cup.sql` — tables, phone normalization, public board, last winner, admin winner lookup.
+2. `supabase/migrations/20261206000000_cup_hardening.sql` — run tickets, real-time checks, per-device/IP limits, audit columns, tags, reserved names.
 
-Apply it in the Supabase dashboard (SQL editor) or with `supabase db push`.
+The hardening migration must be applied **before the first 2026-W50 entry**. The client falls back to the legacy four-field submit only when `start_cup_run()` is missing, so a W49 deploy cannot break entries. From **2026-W50** the server rejects any entry without a run ticket, so apply the migration before Monday 00:00 Freetown. When the migration lands, reload the app so the new `borfu-v26` service worker is picked up.
+
+`20261206000000_cup_hardening.sql` adds:
+
+- `cup_runs` — a short-lived run ticket; `start_cup_run()` is called when a solo run starts
+- `submit_cup_score(..., p_run, p_device, p_ver)` — requires a ticket from W50, checks wall-clock elapsed time, marks the ticket used, and rate-limits per phone, device, and hashed IP
+- `cup_leaderboard()` — now includes the public tag
+- `cup_winner()` — now includes the tag, `paid_before`, and `last_paid_at` for the 7-day cooldown
+- audit columns: `consent_at`, `rules_version`, `verified_at`, `verified_by`, `paid_at`, `payout_ref`, `payout_note`
+- reserved brand and admin names (Borfu, Orange, Africell, QCell, …) are rejected
 
 ### Monday payout
 
@@ -98,13 +105,30 @@ Pick the candidates with `cup_winner()`:
 select * from cup_winner('2026-W49');
 ```
 
-Contact the top entry on the number they entered, activate the bundle (or send equivalent airtime if their number already has one), then mark it paid:
+Before paying, verify the winner by hand:
+
+1. Call or WhatsApp the number on the top entry and ask them to confirm the nickname, tag, and streak.
+2. Ask for a short screen recording of a run, or watch one live. A top score that cannot be demonstrated is disqualified.
+3. Check `paid_before` / `last_paid_at` for the 7-day activation cooldown.
+4. Treat `ms / streak` below ~500ms as suspicious and review the top five.
+
+Then activate the bundle (or send equivalent airtime if their number already has one) and record the payout:
 
 ```sql
-update cup_entries set verified = true, paid = true where id = <id>;
+update cup_entries
+set verified = true,
+    verified_at = now(),
+    verified_by = 'your name',
+    paid = true,
+    paid_at = now(),
+    payout_ref = 'Kolat receipt / airtime reference',
+    payout_note = 'delivered by ...'
+where id = <id>;
 ```
 
-The "last week" line on the scoreboard updates automatically. The client keeps the last nickname and number in `localStorage` (`borfu-name`, `borfu-phone`) to prefill the form.
+The "last week" line on the scoreboard updates automatically. The client stores the nickname, the last 3 digits of the number (`borfu-phone-tail`), and a random device id (`borfu-device`) in `localStorage`; the full number is never persisted.
+
+Retention: delete unpaid entries older than 8 weeks; keep paid winners for 12 months for the payout record.
 
 ## Supabase
 

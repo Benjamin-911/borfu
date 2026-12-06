@@ -2,14 +2,24 @@
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy,dirty=true;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true,phone:'',cupOk:false,cupBest:0,cupDone:false,cupStatus:0,cupSending:false,cupAgree:false,cupFrom:'',rulesFrom:'',lastWinner:null};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true,phone:'',cupOk:false,cupBest:0,cupDone:false,cupStatus:0,cupSending:false,cupAgree:false,cupRun:null,device:'',phoneTail:'',cupFrom:'',rulesFrom:'',lastWinner:null};
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.beat=S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
 let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board';else if(q.get('rules')==='1')boot='rules'}catch(e){}
 const J2=1.5;
 let N=null,CLI=null,CH=null;
 try{S.best=+localStorage.getItem('borfu-best')||0;S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=String(localStorage.getItem('borfu-name')||'').slice(0,16)}catch(e){}
-try{S.phone=String(localStorage.getItem('borfu-phone')||'').slice(0,16)}catch(e){}
+try{S.phoneTail=String(localStorage.getItem('borfu-phone-tail')||'').slice(-3)}catch(e){}
+try{localStorage.removeItem('borfu-phone')}catch(e){}
+try{
+  let d=localStorage.getItem('borfu-device');
+  if(!d||!/^[A-Za-z0-9_-]{8,64}$/.test(d)){
+    d=(window.crypto&&crypto.randomUUID?crypto.randomUUID():('dev-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10))).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);
+    localStorage.setItem('borfu-device',d);
+  }
+  S.device=d;
+}catch(e){S.device='dev-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+const APP_VER=2;
 const TUT={on:false,phase:'demo',auto:0,pending:-1,pendingT:0,passes:0};
 let tutSeen=false;try{tutSeen=localStorage.getItem('borfu-tutorial')==='1'}catch(e){}
 const TUT_CAP={
@@ -70,7 +80,7 @@ function size(){
 }
 function ballPos(){if(S.flight){const f=S.flight,a=P(f.from),b=P(f.to);return{x:a.x+(b.x-a.x)*f.t,y:a.y+(b.y-a.y)*f.t}}return P(S.holder)}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1300)}
-function reset(){S.netT=0;S.stall=0;S.ms=0;S.subDone=false;S.subOk=null;S.subStatus=0;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.tdu=S.du;S.tdv=S.dv;S.streak=0;$('sc').textContent='0'}
+function reset(){S.netT=0;S.stall=0;S.ms=0;S.cupRun=null;S.subDone=false;S.subOk=null;S.subStatus=0;S.jx=0;S.jy=0;S.q=null;S.mark=null;S.hist=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];S.react=0;S.holder=2;S.flight=null;S.du=(Math.random()<.5?-1:1)*.3;S.dv=0;S.tdu=S.du;S.tdv=S.dv;S.streak=0;$('sc').textContent='0'}
 const SB={url:'https://fsntmnhgdsalqtnfpgiz.supabase.co',key:'sb_publishable_x1FIeYMNKXtvejpj8Eh7lA_O9NcMqWJ'};   /* paste your Supabase project URL and anon key between the quotes */
 const sbOn=()=>!!(SB.url&&SB.key);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -88,10 +98,35 @@ async function submit(){
 const CUP_PRIZE='a 7-day internet bundle';
 function normPhone(v){
   const d=String(v||'').replace(/[^0-9]/g,'');
-  if(d.length===11&&d.indexOf('232')===0)return d;
-  if(d.length===9&&d.charAt(0)==='0')return '232'+d.slice(1);
-  if(d.length===8)return '232'+d;
-  return '';
+  let n='';
+  if(d.length===11&&d.indexOf('232')===0)n=d.slice(3);
+  else if(d.length===9&&d.charAt(0)==='0')n=d.slice(1);
+  else if(d.length===8)n=d;
+  if(!n||'23456789'.indexOf(n.charAt(0))<0)return '';
+  return '232'+n;
+}
+let cupRunP=null,cupRunGen=0,cupRunMissing=false;
+function beginCupRun(){
+  cupRunMissing=false;
+  if(!sbOn()||!S.device){S.cupRun=null;return Promise.resolve(null)}
+  const g=++cupRunGen;S.cupRun=null;
+  cupRunP=(async()=>{
+    try{
+      const r=await sbFetch('rpc/start_cup_run',{method:'POST',body:JSON.stringify({p_device:S.device})});
+      if(r.status===404){cupRunMissing=true;return null}
+      if(!r.ok)return null;
+      const j=await r.json();
+      const id=j&&j.id?String(j.id):'';
+      if(g===cupRunGen&&id){S.cupRun=id;return id}
+    }catch(e){}
+    return null;
+  })();
+  return cupRunP;
+}
+async function ensureCupRun(){
+  if(S.cupRun)return S.cupRun;
+  if(cupRunP)try{await cupRunP}catch(e){}
+  return S.cupRun;
 }
 async function submitCup(){
   if(!sbOn()||S.cupSending)return;
@@ -104,10 +139,21 @@ async function submitCup(){
   if(!agree){toast('Accept the rules first');return}
   if(!phone){toast('Enter a valid phone number');return}
   if(!S.streak||S.streak<1){toast('Play a run first');return}
-  S.name=nick;S.phone=phone;S.cupDone=true;S.cupStatus=0;S.cupSending=true;
-  try{localStorage.setItem('borfu-name',nick);localStorage.setItem('borfu-phone',phone)}catch(e){}
+  S.cupSending=true;
+  const run=await ensureCupRun();
+  // If the run-ticket function is missing (older backend), fall back to the
+  // legacy 4-field payload for the last pre-W50 week. From W50 the server
+  // rejects submissions without a run, so this cannot bypass the checks.
+  const legacy=!run&&cupRunMissing;
+  if(!run&&!legacy){S.cupSending=false;toast('Could not start your run. Check your connection and try again.');return}
+  S.name=nick;S.phone=phone;S.cupDone=true;S.cupStatus=0;
+  try{localStorage.setItem('borfu-name',nick);localStorage.setItem('borfu-phone-tail',phone.slice(-3))}catch(e){}
+  S.phoneTail=phone.slice(-3);
   try{
-    const r=await sbFetch('rpc/submit_cup_score',{method:'POST',body:JSON.stringify({p_nickname:nick,p_phone:phone,p_streak:S.streak,p_ms:Math.round(S.ms)})});
+    const body=legacy
+      ?{p_nickname:nick,p_phone:phone,p_streak:S.streak,p_ms:Math.round(S.ms)}
+      :{p_nickname:nick,p_phone:phone,p_streak:S.streak,p_ms:Math.round(S.ms),p_run:run,p_device:S.device,p_ver:APP_VER};
+    const r=await sbFetch('rpc/submit_cup_score',{method:'POST',body:JSON.stringify(body)});
     S.cupStatus=r.status;
     if(r.ok){
       let j=null;try{j=await r.json()}catch(e){}
@@ -122,7 +168,9 @@ async function submitCup(){
 }
 function cupMsg(){
   if(S.cupStatus===429)return '<p class="hint err">Too many entries. Try again in a few minutes.</p>';
-  if(S.cupStatus===422)return '<p class="hint err">Check the nickname and phone number, then try again.</p>';
+  if(S.cupStatus===426)return '<p class="hint err">Refresh the app, then try again.</p>';
+  if(S.cupStatus===503)return '<p class="hint err">The cup is full this week. Try again on Monday.</p>';
+  if(S.cupStatus===422)return '<p class="hint err">Check the nickname, phone number, and your run, then try again.</p>';
   if(S.cupDone&&S.cupStatus===0&&!S.cupOk)return '<p class="hint err">Could not enter. Check your connection and try again.</p>';
   return '';
 }
@@ -133,9 +181,7 @@ async function loadBoard(){
       const r=await sbFetch('rpc/cup_leaderboard',{method:'POST',body:'{}'});
       if(!r.ok)throw 0;
       const rows=await r.json();if(!Array.isArray(rows))throw 0;
-      const seen={},out=[];
-      for(const x of rows){const k=String(x.nickname).toLowerCase();if(!seen[k]){seen[k]=1;out.push(x)}if(out.length>=20)break}
-      S.board=out;
+      S.board=rows.slice(0,20);
       try{
         const w=await sbFetch('rpc/cup_last_winner',{method:'POST',body:'{}'});
         if(w.ok){const wr=await w.json();S.lastWinner=Array.isArray(wr)&&wr[0]?wr[0]:null}
@@ -302,14 +348,14 @@ function endTut(play){
   TUT.on=false;TUT.pending=-1;tutTap(-1,false);
   $('tut').hidden=true;$('hud').hidden=false;
   try{localStorage.setItem('borfu-tutorial','1');tutSeen=true}catch(e){}
-  if(play){S.mode='one';reset();show('play')}else show('menu');
+  if(play){S.mode='one';reset();show('play');beginCupRun()}else show('menu');
 }
 function startSolo(){
   S.daily=false;S.target=S.beat;
   if(!tutSeen&&!S.best){startTut();return}
-  S.mode='one';reset();show('play');
+  S.mode='one';reset();show('play');beginCupRun();
 }
-function startDaily(){S.mode='one';S.daily=true;S.target=dailyTarget();reset();show('play')}
+function startDaily(){S.mode='one';S.daily=true;S.target=dailyTarget();reset();show('play');beginCupRun()}
 function tutUpdate(dt){
   if(S.flight){
     const f=S.flight,a=P(f.from),c=P(f.to),len=Math.hypot(c.x-a.x,c.y-a.y)||1;
@@ -397,14 +443,14 @@ function show(state){
     const rows=S.board,seg='<div class="seg">'+B('rweek','This week',S.range==='week'?'on':'')+B('rall','All time',S.range==='all'?'on':'')+'</div>';
     const head=S.range==='week'
       ?'<div class="cup"><div class="cup-txt"><b>Weekly cup</b><span>Top this week and win '+CUP_PRIZE+'</span></div>'+
-        (S.lastWinner?'<span class="cup-win">Last week<br>'+esc(S.lastWinner.nickname)+' · '+S.lastWinner.streak+'</span>':'')+'</div>'+
+        (S.lastWinner?'<span class="cup-win">Last week<br>'+esc(S.lastWinner.nickname)+(S.lastWinner.tag?' <i class="tag">#'+esc(S.lastWinner.tag)+'</i>':'')+' · '+S.lastWinner.streak+'</span>':'')+'</div>'+
         '<p class="hint">'+weekRange()+' · resets Monday</p>'
       :'';
     let body;
     if(rows===null)body='<div class="spin"></div><p class="hint">Loading scores...</p>';
     else if(rows==='err')body='<p>Could not load the scoreboard.</p><p class="hint">Check your connection and try again.</p>';
     else if(!rows.length)body='<p>No scores yet. Be the first!</p>'+(S.range==='week'?'<p class="hint">Enter the cup after a run to appear here.</p>':'');
-    else body='<div class="lb">'+rows.map((x,i)=>'<div><span class="rank">'+(i+1)+'.</span><span class="who">'+esc(x.nickname)+'</span><b>'+x.streak+'</b></div>').join('')+'</div>';
+    else body='<div class="lb">'+rows.map((x,i)=>'<div><span class="rank">'+(i+1)+'.</span><span class="who">'+esc(x.nickname)+(x.tag?' <i class="tag">#'+esc(x.tag)+'</i>':'')+'</span><b>'+x.streak+'</b></div>').join('')+'</div>';
     ov.innerHTML=card('Scoreboard',head+seg+body,B('back','Back','ghost'),S.range==='week'?seasonLabel():'All time')}
   else if(state==='how')ov.innerHTML=card('How to play',
     '<div class="court"><span class="seat s0"></span><span class="seat s1"></span><span class="seat s2"></span><span class="seat s3"></span><span class="def"></span><span class="ball"></span></div>'+
@@ -434,7 +480,7 @@ function show(state){
         '<input id="cupphone" type="tel" inputmode="tel" maxlength="16" placeholder="Phone number" aria-label="Phone number" autocomplete="tel" value="'+esc(S.phone)+'">'+
         '<label class="consent"><input id="cupagree" type="checkbox"'+(S.cupAgree?' checked':'')+'> I am 18+ and accept the rules</label>'+
       '</div>'+cupMsg()+
-      '<p class="hint">Your number is only used to contact and pay the winner. It is never shown.</p>',
+      '<p class="hint">'+(S.phoneTail?'Last used ending '+esc(S.phoneTail)+'. ':'')+'Your number is only used to contact and pay the winner. It is never shown.</p>',
       [B('cupsubmit','Enter','primary'),B('cuprules','Rules','ghost'),B('back','Back','ghost')].join(''),'Weekly cup');
   }
   else if(state==='rules'){
@@ -446,6 +492,7 @@ function show(state){
         '<li>One entry per phone number per week. Play as often as you like; your best streak counts.</li>'+
         '<li>The week runs Monday 00:00 to Sunday 23:59, Freetown time.</li>'+
         '<li>Highest streak wins. Ties go to whoever reached the score first.</li>'+
+        '<li>Each entry gets a short public tag (like #a3f1) so players with the same nickname can be told apart.</li>'+
         '<li>Prize: '+CUP_PRIZE+' (Orange Kolat, or the Africell/QCell equivalent) on the number you entered, subject to the operator\'s fair-use terms. No cash alternative.</li>'+
         '<li>If your number cannot take another bundle yet, we deliver at the next eligible time or send equivalent airtime.</li>'+
         '<li>The winner is contacted within 48 hours and must reply within 7 days, or the prize passes to the next eligible player.</li>'+
@@ -494,7 +541,7 @@ $('ov').onclick=e=>{
   else if(id==='daily'){startDaily()}
   else if(id==='tutgo')startTut();
   else if(id==='install'){doInstall();return}
-  else if(id==='restart'){reset();show('play')}
+  else if(id==='restart'){reset();show('play');beginCupRun()}
   else if(id==='two')show('setup');
   else if(id==='r1'||id==='r3'){S.mode='two';S.rounds=id==='r1'?1:3;S.round=0;S.tot=[0,0];reset();show('ready')}
   else if(id==='go')show('play');
@@ -709,4 +756,4 @@ try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}ca
 if(boot==='play'){S.mode='one';reset()}
 else if(boot==='two'){S.mode='two';S.rounds=1;S.round=0;S.tot=[0,0];reset();boot='ready'}
 else if(boot==='board')S.board=null;
-addEventListener('resize',size);size();show(boot);if(boot==='play'&&!tutSeen&&!S.best)startTut();if(boot==='board')loadBoard();requestAnimationFrame(loop);
+addEventListener('resize',size);size();show(boot);if(boot==='play'&&!tutSeen&&!S.best)startTut();else if(boot==='play')beginCupRun();if(boot==='board')loadBoard();requestAnimationFrame(loop);
