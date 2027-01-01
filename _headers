@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; media-src data:; connect-src 'self' https://fsntmnhgdsalqtnfpgiz.supabase.co wss://fsntmnhgdsalqtnfpgiz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src data:; connect-src 'self' https://fsntmnhgdsalqtnfpgiz.supabase.co wss://fsntmnhgdsalqtnfpgiz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cross-Origin-Opener-Policy: same-origin
@@ -14,6 +14,8 @@
 /audio.js
   Cache-Control: no-cache
 /sw.js
+  Cache-Control: no-cache
+/vendor/supabase.js
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache

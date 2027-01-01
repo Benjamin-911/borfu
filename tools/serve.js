@@ -48,6 +48,11 @@ function headersFor(urlPath) {
 const server = http.createServer((req, res) => {
   let urlPath = decodeURIComponent(req.url.split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
+  const parts = urlPath.split('/').filter(Boolean);
+  if (parts.some(part => part.startsWith('.'))) {
+    res.writeHead(403);
+    return res.end('Forbidden');
+  }
   const file = path.resolve(root, '.' + urlPath);
   if (file !== root && !file.startsWith(root + path.sep)) {
     res.writeHead(403);
