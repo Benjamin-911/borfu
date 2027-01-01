@@ -48,6 +48,7 @@ function headersFor(urlPath) {
 const server = http.createServer((req, res) => {
   let urlPath = decodeURIComponent(req.url.split('?')[0]);
   if (urlPath === '/') urlPath = '/index.html';
+  if (urlPath === '/privacy' || urlPath === '/privacy/') urlPath = '/index.html';
   const parts = urlPath.split('/').filter(Boolean);
   if (parts.some(part => part.startsWith('.'))) {
     res.writeHead(403);

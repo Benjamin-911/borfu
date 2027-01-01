@@ -2,11 +2,11 @@
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 let W,H,R,cx,cy,dirty=true;
-const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,passes:[],subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true,phone:'',cupOk:false,cupBest:0,cupDone:false,cupStatus:0,cupSending:false,cupAgree:false,cupRun:null,cupToken:'',scoreRun:null,scoreToken:'',device:'',phoneTail:'',cupFrom:'',rulesFrom:'',lastWinner:null};
+const S={state:'menu',holder:2,flight:null,du:0,dv:0,streak:0,best:0,last:0,hist:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],react:0,stall:0,side:'left',mute:false,minD:1e9,nuts:0,mode:'one',rounds:1,round:0,tot:[0,0],joy:null,jx:0,jy:0,target:0,daily:false,beat:0,ctl:'arrows',aim:-1,name:'',ms:0,passes:[],subDone:false,subOk:null,subStatus:0,board:null,range:'week',room:'',msg:'',lastNet:null,tdu:0,tdv:0,netT:0,auth:true,phone:'',cupOk:false,cupBest:0,cupDone:false,cupStatus:0,cupSending:false,cupAgree:false,cupRun:null,cupToken:'',scoreRun:null,scoreToken:'',device:'',phoneTail:'',cupFrom:'',rulesFrom:'',privacyFrom:'',lastWinner:null};
 function readBest(v){const n=parseInt(v,10);return Number.isFinite(n)?Math.max(0,Math.min(999,n)):0}
 try{const m=/[?&]beat=(\d+)/.exec(location.search);if(m)S.beat=S.target=Math.min(999,+m[1])}catch(e){}
 try{const m=/[?&]room=([A-Za-z0-9]{5})/.exec(location.search);if(m)S.room=m[1].toUpperCase()}catch(e){}
-let boot='menu';try{const q=new URLSearchParams(location.search);if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board';else if(q.get('rules')==='1')boot='rules'}catch(e){}
+let boot='menu';try{const q=new URLSearchParams(location.search);const path=String(location.pathname||'').replace(/\/+$/,'');if(q.get('play')==='1')boot='play';else if(q.get('two')==='1')boot='two';else if(q.get('board')==='1')boot='board';else if(q.get('rules')==='1')boot='rules';else if(q.get('privacy')==='1'||/(^|\/)privacy$/.test(path))boot='privacy'}catch(e){}
 const J2=1.5;
 let N=null,CLI=null,CH=null;
 try{S.best=readBest(localStorage.getItem('borfu-best'));S.side=localStorage.getItem('borfu-side')==='right'?'right':'left';S.mute=localStorage.getItem('borfu-mute')==='1';S.ctl=localStorage.getItem('borfu-ctl')==='stick'?'stick':'arrows';S.name=String(localStorage.getItem('borfu-name')||'').slice(0,16)}catch(e){}
@@ -21,6 +21,7 @@ try{
   S.device=d;
 }catch(e){S.device='dev-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 const APP_VER=3;
+const PRIVACY_UPDATED='1 January 2027';
 const TUT={on:false,phase:'demo',auto:0,pending:-1,pendingT:0,passes:0};
 let tutSeen=false;try{tutSeen=localStorage.getItem('borfu-tutorial')==='1'}catch(e){}
 const TUT_CAP={
@@ -462,6 +463,49 @@ const B=(id,label,cls='')=>'<button id="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'
 function card(title,body,acts,eyebrow,hero){
   return '<section class="card" tabindex="-1">'+(eyebrow?'<span class="eyebrow">'+eyebrow+'</span>':'')+
     (hero?'<h1 id="cardtitle">'+title+'</h1>':'<h2 id="cardtitle">'+title+'</h2>')+body+(acts?'<div class="acts">'+acts+'</div>':'')+'</section>'}
+function privacyBody(){
+  return '<div class="privacy">'+
+    '<p>This page explains what Borfu keeps when you play. It is written in plain language for players in Sierra Leone.</p>'+
+    '<h3>What stays on your phone</h3>'+
+    '<p>The game stores a few things in your browser so it can remember you on this device:</p>'+
+    '<ul>'+
+      '<li>Nickname, best streak, daily challenge, and weekly best</li>'+
+      '<li>Sound, control style, and control side</li>'+
+      '<li>Whether you finished the tutorial</li>'+
+      '<li>A random device id, used to stop cup cheating</li>'+
+      '<li>The last 3 digits of a cup phone number, so the form can remind you</li>'+
+    '</ul>'+
+    '<p>The full phone number is not saved on the phone after you enter the cup. Clearing site data in the browser removes these items.</p>'+
+    '<h3>What we collect when you play online</h3>'+
+    '<p>If you post a score, we store the nickname, streak, how long the run took, and the time. The nickname and streak can appear on the all-time board.</p>'+
+    '<p>To check that a score is real, the server also stores a short-lived run ticket: device id, a hashed IP address, a secret token hash, and pass times. Those run records are deleted after 2 days.</p>'+
+    '<p>Online rooms send your nickname and game moves to the other player through Supabase. Room codes are not kept as a player profile.</p>'+
+    '<h3>Weekly cup</h3>'+
+    '<p>Entering the cup is optional. If you enter, we store:</p>'+
+    '<ul>'+
+      '<li>Nickname, phone number, streak, run time, and week</li>'+
+      '<li>Device id, hashed IP address, app version, consent time, and rules version</li>'+
+      '<li>Attempt logs used to slow down cheating</li>'+
+      '<li>If you win: whether the prize was paid, when, and the payout note</li>'+
+    '</ul>'+
+    '<p><b>Public:</b> nickname, streak, and a short tag such as #a3f1. Last week\'s winner shows the same public details.</p>'+
+    '<p><b>Private:</b> phone number, device id, hashed IP, consent time, and payout notes. Phone numbers are used only to contact and pay the winner. They are never published and never sold.</p>'+
+    '<p>The cup is for Sierra Leone residents aged 18 or older.</p>'+
+    '<h3>How long we keep cup data</h3>'+
+    '<p>Phone numbers and other contact data are deleted automatically after each cup. You do not need to ask.</p>'+
+    '<ul>'+
+      '<li>Run tickets, checkpoints, and attempt logs: deleted after 2 days</li>'+
+      '<li>Phone number, device id, and hashed IP on unpaid entries: removed 30 days after the cup week ends</li>'+
+      '<li>The same contact details for a paid winner: kept 90 days after payout in case of a dispute, then removed</li>'+
+      '<li>Cup submission logs: phone and device id removed 30 days after the week ends; the rows themselves deleted after 90 days</li>'+
+      '<li>Winner nickname, streak, tag, and payout record: kept after the phone number is removed</li>'+
+    '</ul>'+
+    '<h3>Who else is involved</h3>'+
+    '<p>The website is hosted by Netlify. Netlify can see normal visit logs, such as IP address and browser type, the same way most websites do.</p>'+
+    '<p>Game data is stored by Supabase on project <b>fsntmnhgdsalqtnfpgiz</b>. The app talks to that project over HTTPS. The game code does not set a database region; that is chosen in the Supabase project settings. There are no ads and no third-party trackers in Borfu.</p>'+
+    '<p class="updated">Last updated: '+esc(PRIVACY_UPDATED)+'</p>'+
+  '</div>';
+}
 function show(state){
   S.state=state;if(state==='menu')S.mode='one';size();dirty=true;
   const ov=$('ov');
@@ -477,7 +521,7 @@ function show(state){
     if(S.room&&sbOn())acts.push(B('joinlink','Join room','primary'));
     acts.push(B('play','Play solo','primary'),B('two','2 players'));
     if(sbOn())acts.push(B('online','Play online'),B('board','Scoreboard'));
-    acts.push(B('how','How to play'),B('settings','Settings','ghost'));
+    acts.push(B('how','How to play'),B('settings','Settings','ghost'),B('privacy','Privacy','ghost'));
     if(canInstall())acts.push(B('install','Install app','ghost install-act'));
     acts.push(B('daily','Daily challenge','ghost daily-act'));
     ov.innerHTML=card('Borfu',
@@ -531,17 +575,17 @@ function show(state){
       '<div class="cupform">'+
         '<input id="cupnick" maxlength="16" placeholder="Nickname" aria-label="Nickname" autocomplete="off" value="'+esc(S.name)+'">'+
         '<input id="cupphone" type="tel" inputmode="tel" maxlength="16" placeholder="Phone number" aria-label="Phone number" autocomplete="tel" value="'+esc(S.phone)+'">'+
-        '<label class="consent"><input id="cupagree" type="checkbox"'+(S.cupAgree?' checked':'')+'> I am 18 or older, or I have a guardian\'s consent, and I accept the rules</label>'+
+        '<label class="consent"><input id="cupagree" type="checkbox"'+(S.cupAgree?' checked':'')+'> I am 18 or older, I live in Sierra Leone, and I accept the rules</label>'+
       '</div>'+cupMsg()+
-      '<p class="hint">'+(S.phoneTail?'Last used ending '+esc(S.phoneTail)+'. ':'')+'Your number is only used to contact and pay the winner. It is never shown.</p>',
+      '<p class="hint">'+(S.phoneTail?'Last used ending '+esc(S.phoneTail)+'. ':'')+'Your number is only used to contact and pay the winner. It is never shown. <button type="button" id="privacylink" class="textlink">Privacy</button></p>',
       [B('cupsubmit','Enter','primary'),B('cuprules','Rules','ghost'),B('back','Back','ghost')].join(''),'Weekly cup');
   }
   else if(state==='rules'){
-    const rulesActs=S.streak>=1?[B('cup','Enter the cup','primary'),B('back','Back','ghost')]:[B('play','Play solo','primary'),B('back','Back','ghost')];
+    const rulesActs=S.streak>=1?[B('cup','Enter the cup','primary'),B('privacy','Privacy','ghost'),B('back','Back','ghost')]:[B('play','Play solo','primary'),B('privacy','Privacy','ghost'),B('back','Back','ghost')];
     ov.innerHTML=card('Weekly cup rules',
       '<ul class="rules">'+
         '<li>Free to enter. No purchase necessary.</li>'+
-        '<li>Open to Sierra Leone residents aged 18+ (or with guardian consent).</li>'+
+        '<li>Open to Sierra Leone residents aged 18 or older only.</li>'+
         '<li>One entry per phone number per week. Play as often as you like; your best streak counts.</li>'+
         '<li>The week runs Monday 00:00 to Sunday 23:59, Freetown time.</li>'+
         '<li>Highest streak wins. Ties go to whoever reached the score first.</li>'+
@@ -553,8 +597,12 @@ function show(state){
         '<li>We may pause or change the cup with notice.</li>'+
         '<li>Not affiliated with Orange, Africell, or QCell unless stated.</li>'+
         '<li>Your number is only used to contact and pay the winner. It is never published.</li>'+
+        '<li>Read the <button type="button" id="privacylink" class="textlink">privacy notice</button> for what we keep and for how long.</li>'+
       '</ul>',
       rulesActs.join(''),'Weekly cup');
+  }
+  else if(state==='privacy'){
+    ov.innerHTML=card('Privacy',privacyBody(),B('back','Back','ghost'),'Your data');
   }
   else if(state==='sharecard'){const img=cardData().url;cardBlob();ov.innerHTML=card('Share your streak',
     '<div class="sharecard"><img id="cardimg" src="'+img+'" alt="Borfu result card with a streak of '+S.streak+'"></div>'+
@@ -608,9 +656,10 @@ $('ov').onclick=e=>{
   else if(id==='shareimg')shareCard();
   else if(id==='savecard')saveCard();
   else if(id==='cardback')show('over');
-  else if(id==='back')show(S.state==='settings'?(S.settingsFrom||'menu'):S.state==='cup'?(S.cupFrom||'over'):S.state==='rules'?(S.rulesFrom||'menu'):'menu');
+  else if(id==='back')show(S.state==='settings'?(S.settingsFrom||'menu'):S.state==='cup'?(S.cupFrom||'over'):S.state==='rules'?(S.rulesFrom||'menu'):S.state==='privacy'?(S.privacyFrom||'menu'):'menu');
   else if(id==='cup'){S.cupFrom=S.state;S.cupDone=false;S.cupStatus=0;show('cup')}
   else if(id==='cupinfo'||id==='cuprules'){S.rulesFrom=S.state;show('rules')}
+  else if(id==='privacy'||id==='privacylink'){S.privacyFrom=S.state;show('privacy')}
   else if(id==='cupsubmit')submitCup();
   else if(id==='board'){S.board=null;show('board');loadBoard()}
   else if(id==='rweek'||id==='rall'){S.range=id==='rweek'?'week':'all';S.board=null;show('board');loadBoard()}
@@ -639,6 +688,7 @@ addEventListener('keydown',e=>{
       else if(S.state==='joinin'){e.preventDefault();show('online')}
       else if(S.state==='cup'){e.preventDefault();show(S.cupFrom||'over')}
       else if(S.state==='rules'){e.preventDefault();show(S.rulesFrom||'menu')}
+      else if(S.state==='privacy'){e.preventDefault();show(S.privacyFrom||'menu')}
       else if(S.state==='how'||S.state==='board'||S.state==='setup'||S.state==='online'||S.state==='installhelp'){e.preventDefault();show('menu')}
     }
     return}

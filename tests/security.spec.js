@@ -74,7 +74,7 @@ test('a slow weekly scoreboard response does not replace the all-time tab', asyn
   await expect(page.getByRole('button', { name: 'All time' })).toHaveClass(/on/);
 });
 
-test('cup consent wording matches the guardian rule', async ({ page }) => {
+test('cup consent wording is 18+ only', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
     S.streak = 2;
@@ -82,8 +82,10 @@ test('cup consent wording matches the guardian rule', async ({ page }) => {
     S.passes = [800, 1600];
     show('cup');
   });
-  await expect(page.locator('.consent')).toContainText(/guardian/i);
+  await expect(page.locator('.consent')).toContainText(/18 or older/i);
+  await expect(page.locator('.consent')).toContainText(/sierra leone/i);
   await expect(page.locator('.consent')).toContainText(/accept the rules/i);
+  await expect(page.locator('.consent')).not.toContainText(/guardian/i);
 });
 
 test('a failed run ticket is retried before cup submit', async ({ page }) => {
