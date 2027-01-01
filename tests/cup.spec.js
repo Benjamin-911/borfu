@@ -11,7 +11,7 @@ async function mockApi(page, rows = [], opts = {}) {
       if (opts.startMissing) {
         return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Could not find the function' }) });
       }
-      return json({ id: RUN, week: WEEK, min_ms_pass: 500 });
+      return json({ id: RUN, token: 'a'.repeat(32), week: WEEK, min_ms_pass: 550 });
     }
     if (url.includes('submit_cup_score')) {
       if (opts.onSubmit) opts.onSubmit(route.request().postDataJSON());
@@ -106,7 +106,10 @@ test('cup entry sends a run ticket, device, and app version', async ({ page }) =
   expect(submitted).not.toBeNull();
   expect(submitted.p_run).toBe(RUN);
   expect(submitted.p_device).toBeTruthy();
-  expect(submitted.p_ver).toBe(2);
+  expect(submitted.p_ver).toBe(3);
+  expect(submitted.p_token).toBe('a'.repeat(32));
+  expect(Array.isArray(submitted.p_passes)).toBe(true);
+  expect(submitted.p_agree).toBe(true);
   await expect(page.locator('.lb')).toContainText('#a3f1');
 });
 

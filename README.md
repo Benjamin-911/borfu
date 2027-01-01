@@ -15,6 +15,7 @@ A lightweight, installable passing game. Keep the ball away from the defender in
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png` — PWA install assets
 - `og.png` — 1200×630 link preview image for WhatsApp, Facebook, and X
 - `sw.js` — offline shell cache
+- `vendor/supabase.js` — pinned Supabase browser client, served from this origin
 - `_headers` — CSP and caching headers for static hosts
 
 ## Run locally
@@ -26,7 +27,7 @@ node tools/serve.js
 # open http://127.0.0.1:4173
 ```
 
-The dev server applies the same `_headers` rules as production, so CSP and caching behave locally.
+The dev server applies the same `_headers` rules as production, so CSP and caching behave locally. It refuses dotfiles such as `.git`.
 
 The live site is deployed on Netlify, which applies `_headers` automatically. Netlify and Cloudflare Pages both support this file; GitHub Pages ignores it, so it should not be used without moving those headers into a meta tag or a proxy. HTTPS is required for service workers.
 
@@ -59,9 +60,9 @@ After a solo run, **Share streak** opens a preview of a generated 1080×1080 res
 
 ## Daily challenge and seasons
 
-The menu shows a daily target derived from the local date (8–22 passes), so it changes at midnight and is the same for everyone that day. Best and completion are stored in `localStorage` under `borfu-daily`; attempts are unlimited, and replaying keeps the same target.
+The menu shows a daily target derived from the Freetown date (UTC+0, 8–22 passes), so it changes at midnight Freetown time and is the same for everyone that day. Best and completion are stored in `localStorage` under `borfu-daily`; attempts are unlimited, and replaying keeps the same target.
 
-Weeks are ISO weeks. The scoreboard's **This week** view filters from Monday 00:00 local, and the menu shows the current season plus your local weekly best (`borfu-week`).
+Weeks are ISO weeks in Freetown time. The menu shows the current season plus your weekly best (`borfu-week`). The cup week itself is decided by the server.
 
 ## Accessibility and performance
 
@@ -74,19 +75,23 @@ The canvas only redraws while a game is running or after a state change or resiz
 The scoreboard's **This week** tab is the weekly cup. The highest streak from Monday 00:00 (Freetown time) wins a **7-day internet bundle** — Orange Kolat, or the Africell/QCell equivalent — activated on the winner's phone number.
 
 - Entry is optional and free. After a run, **Enter** opens the cup form for a nickname and phone number. One entry per phone number per week; the best streak counts.
-- Entries are **phone-linked, not phone-verified**. Ownership is confirmed by hand before payout; there is no SMS OTP.
+- Entries are **phone-linked, not phone-verified**. The first device to submit a number owns that week's entry. A different device cannot change the nickname or score. Ownership is still confirmed by hand before payout; there is no SMS OTP.
 - Phone numbers are stored in a locked-down table and are never shown on the board. Only nickname, streak, and a short public tag (like `#a3f1`) are public.
 - Ties go to whoever reached the score first, and the server decides the week, not the device clock.
+- The entry checkbox matches the rules: players may enter at 18+, or under 18 with guardian consent.
 - The full terms live behind **Weekly cup → Rules** on the menu.
 
 ### Apply the cup migrations
 
-Run both files in order:
+Run the files in order:
 
 1. `supabase/migrations/20261201000000_weekly_cup.sql` — tables, phone normalization, public board, last winner, admin winner lookup.
 2. `supabase/migrations/20261206000000_cup_hardening.sql` — run tickets, real-time checks, per-device/IP limits, audit columns, tags, reserved names.
+3. `supabase/migrations/20270101000000_security_review.sql` — pass logs, live checkpoints, server-issued run tokens, device-bound cup entries, committed attempt notes, all-time run tickets, and revoked unused table privileges.
 
-The hardening migration must be applied **before the first 2026-W50 entry**. The client falls back to the legacy four-field submit only when `start_cup_run()` is missing, so a W49 deploy cannot break entries. From **2026-W50** the server rejects any entry without a run ticket, so apply the migration before Monday 00:00 Freetown. When the migration lands, reload the app so the new `borfu-v26` service worker is picked up.
+Apply `20270101000000_security_review.sql` before deploying the matching client. The new client sends app version 3, a run token, and a pass log. Older cached clients receive HTTP `426` and must refresh. When the migration lands, reload the app so the new `borfu-v27` service worker is picked up.
+
+A browser game cannot be made perfectly cheat-proof. The server now rejects a waited ticket that has no pass timeline, and high streaks also need checkpoints that arrived during the run. A script that stays online and obeys those timing rules can still fabricate a log. Keep the manual winner check below.
 
 `20261206000000_cup_hardening.sql` adds:
 
@@ -110,7 +115,8 @@ Before paying, verify the winner by hand:
 1. Call or WhatsApp the number on the top entry and ask them to confirm the nickname, tag, and streak.
 2. Ask for a short screen recording of a run, or watch one live. A top score that cannot be demonstrated is disqualified.
 3. Check `paid_before` / `last_paid_at` for the 7-day activation cooldown.
-4. Treat `ms / streak` below ~500ms as suspicious and review the top five.
+4. Treat `ms / streak` below ~550ms as suspicious and review the top five.
+5. Check conflicting claims with `select * from cup_conflicts('2026-W53');`.
 
 Then activate the bundle (or send equivalent airtime if their number already has one) and record the payout:
 
@@ -135,8 +141,9 @@ Retention: delete unpaid entries older than 8 weeks; keep paid winners for 12 mo
 `app.js` contains a project URL and publishable key in the `SB` object. The app expects:
 
 - a `scores` table with `nickname`, `streak`, `ms`, and `created_at` columns
-- an RPC function `submit_score(p_nickname, p_streak, p_ms)`
+- RPC functions `start_score_run(p_device)` and `submit_score(...)` with a run ticket, token, and pass log
 - Realtime broadcast enabled for room channels
+- `vendor/supabase.js` served from the same origin; the Content-Security-Policy in `_headers` no longer allows jsDelivr
 
 The public key is safe to ship; the backend should not trust client input.
 
@@ -147,8 +154,8 @@ The migration in `supabase/migrations/20261127000000_harden_scores.sql` adds:
 - RLS on `scores` with public read access
 - revoked direct `insert` / `update` / `delete` for `anon` and `authenticated`
 - server-side validation of nickname, streak, and duration
-- a minimum plausible time per pass (`streak * 250ms`)
-- a per-nickname rate limit (5 submissions per 10 minutes)
+- a minimum plausible time per pass (`streak * 250ms` originally; later migrations raise this)
+- a per-nickname rate limit (5 submissions per 10 minutes), later joined by device and IP limits
 - indexes for the weekly and all-time leaderboard queries
 
 Apply it in the Supabase dashboard (SQL editor) or with the CLI:
@@ -165,7 +172,10 @@ Submissions fail with HTTP `422` for invalid scores and `429` when rate limited;
 npm install
 npx playwright install chromium
 npm test
+npm run test:sql
 ```
+
+`npm run test:sql` applies every migration to a local PostgreSQL database and checks the cup, privilege, and score rules. It does not use the production project.
 
 The Playwright harness starts its own static server and checks the main flows, deep links, navigation, console errors, and viewport overflow at several sizes. Screenshots are written to `test-results/screenshots`.
 

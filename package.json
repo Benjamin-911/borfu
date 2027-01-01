@@ -5,6 +5,7 @@
   "scripts": {
     "serve": "node tools/serve.js",
     "test": "playwright test",
+    "test:sql": "bash tools/test-sql.sh",
     "test:ui": "playwright test --ui",
     "audit:prod": "node tools/audit-prod.js"
   },
