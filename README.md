@@ -17,6 +17,7 @@ A lightweight, installable passing game. Keep the ball away from the defender in
 - `sw.js` — offline shell cache
 - `vendor/supabase.js` — pinned Supabase browser client, served from this origin
 - `_headers` — CSP and caching headers for static hosts
+- `_redirects` — Netlify rewrite so `/privacy` opens the in-game privacy notice
 
 ## Run locally
 
@@ -38,7 +39,7 @@ The live site is deployed on Netlify, which applies `_headers` automatically. Ne
 - **Two players:** player 1 passes; player 2 drags inside the red defender zone on the right.
 - **Settings:** sound, control style (arrow pad or joystick), and control side.
 
-PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` opens the scoreboard, `?rules=1` opens the weekly cup rules.
+PWA shortcuts: `?play=1` starts solo, `?two=1` starts a local match, `?board=1` opens the scoreboard, `?rules=1` opens the weekly cup rules, `?privacy=1` or `/privacy` opens the privacy notice.
 
 ## Tutorial
 
@@ -78,8 +79,8 @@ The scoreboard's **This week** tab is the weekly cup. The highest streak from Mo
 - Entries are **phone-linked, not phone-verified**. The first device to submit a number owns that week's entry. A different device cannot change the nickname or score. Ownership is still confirmed by hand before payout; there is no SMS OTP.
 - Phone numbers are stored in a locked-down table and are never shown on the board. Only nickname, streak, and a short public tag (like `#a3f1`) are public.
 - Ties go to whoever reached the score first, and the server decides the week, not the device clock.
-- The entry checkbox matches the rules: players may enter at 18+, or under 18 with guardian consent.
-- The full terms live behind **Weekly cup → Rules** on the menu.
+- The cup is for Sierra Leone residents aged 18 or older only. The entry checkbox matches that rule.
+- The full terms live behind **Weekly cup → Rules** on the menu. The privacy notice is on the main menu, the cup form, the rules, `?privacy=1`, and `/privacy`.
 
 ### Apply the cup migrations
 
@@ -88,8 +89,9 @@ Run the files in order:
 1. `supabase/migrations/20261201000000_weekly_cup.sql` — tables, phone normalization, public board, last winner, admin winner lookup.
 2. `supabase/migrations/20261206000000_cup_hardening.sql` — run tickets, real-time checks, per-device/IP limits, audit columns, tags, reserved names.
 3. `supabase/migrations/20270101000000_security_review.sql` — pass logs, live checkpoints, server-issued run tokens, device-bound cup entries, committed attempt notes, all-time run tickets, and revoked unused table privileges.
+4. `supabase/migrations/20270101120000_privacy_retention.sql` — 18+ rules version, contact-data retention, and a schedulable purge of old run tables.
 
-Apply `20270101000000_security_review.sql` before deploying the matching client. The new client sends app version 3, a run token, and a pass log. Older cached clients receive HTTP `426` and must refresh. When the migration lands, reload the app so the new `borfu-v27` service worker is picked up.
+Apply `20270101000000_security_review.sql` before deploying the matching client. The new client sends app version 3, a run token, and a pass log. Older cached clients receive HTTP `426` and must refresh. Apply `20270101120000_privacy_retention.sql` before merging the privacy client. When the migration lands, reload the app so the new `borfu-v28` service worker is picked up.
 
 A browser game cannot be made perfectly cheat-proof. The server now rejects a waited ticket that has no pass timeline, and high streaks also need checkpoints that arrived during the run. A script that stays online and obeys those timing rules can still fabricate a log. Keep the manual winner check below.
 
@@ -134,7 +136,40 @@ where id = <id>;
 
 The "last week" line on the scoreboard updates automatically. The client stores the nickname, the last 3 digits of the number (`borfu-phone-tail`), and a random device id (`borfu-device`) in `localStorage`; the full number is never persisted.
 
-Retention: delete unpaid entries older than 8 weeks; keep paid winners for 12 months for the payout record.
+### Privacy and retention
+
+The in-game privacy notice lists every field the app stores. Phone numbers and other contact data are removed automatically on the schedule below; the notice does not offer a deletion contact.
+
+`20270101120000_privacy_retention.sql` adds `cup_retain_personal_data()`:
+
+- Unpaid cup entries: 30 days after the week ends, phone numbers, device ids, and IP hashes are replaced. Nickname, streak, and the public tag stay.
+- Paid winners: the same contact fields stay 90 days after payout so a dispute can be checked, then they are removed. Nickname, streak, paid flags, `payout_ref`, `payout_note`, and `paid_at` stay.
+- `cup_submissions` phones and device ids are anonymized after 30 days and the rows are deleted after 90 days. `cup_conflicts()` still returns those rows while they exist.
+- `cup_runs`, `cup_checkpoints`, `cup_attempts`, `cup_notes`, and `score_runs` older than 2 days are deleted.
+
+The weekly board, last-winner line, and `cup_conflicts()` do not need the phone number, so they keep working after anonymization.
+
+Schedule the job once a day. If `pg_cron` is already enabled when the migration runs, it registers `borfu-retain-personal-data` at 03:15 UTC. Otherwise enable Cron, then run:
+
+```sql
+-- Dashboard: Integrations → Cron → enable pg_cron
+-- or in the SQL editor:
+create extension if not exists pg_cron with schema pg_catalog;
+
+select cron.schedule(
+  'borfu-retain-personal-data',
+  '15 3 * * *',
+  $$select public.cup_retain_personal_data()$$
+);
+```
+
+To run a pass by hand:
+
+```sql
+select public.cup_retain_personal_data();
+```
+
+The function is not callable with the public anon key.
 
 ## Supabase
 
@@ -175,7 +210,7 @@ npm test
 npm run test:sql
 ```
 
-`npm run test:sql` applies every migration to a local PostgreSQL database and checks the cup, privilege, and score rules. It does not use the production project.
+`npm run test:sql` applies every migration to a local PostgreSQL database and checks the cup, privilege, score, and retention rules. It does not use the production project.
 
 The Playwright harness starts its own static server and checks the main flows, deep links, navigation, console errors, and viewport overflow at several sizes. Screenshots are written to `test-results/screenshots`.
 
